@@ -61,5 +61,16 @@ markup:
     lineNos: false
 security:
   _merge: deep
+  # Hugo 0.163+ 的默认 security.exec.allow 不再包含 tailwindcss，
+  # 而 HugoBlox 通过 css.TailwindCSS 调用 node_modules 里的 Tailwind CLI，
+  # 不显式放行会报 "access denied: tailwindcss is not whitelisted"。
+  exec:
+    allow:
+      - ^(dart-)?sass$
+      - ^go$
+      - ^git$
+      - ^node$
+      - ^postcss$
+      - ^tailwindcss$
 sitemap:
   _merge: deep

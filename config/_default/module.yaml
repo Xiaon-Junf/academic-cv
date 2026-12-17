@@ -4,6 +4,11 @@
 ## Docs: https://gohugo.io/hugo-modules/
 ############################
 
+# Hugo 会用这里的 proxy 覆盖系统的 GOPROXY 环境变量。
+# 默认的 proxy.golang.org 在国内无法访问，会导致 `hugo server` 卡在
+# "downloading modules …"。goproxy.cn 是全球可用的官方镜像。
+proxy: https://goproxy.cn,direct
+
 imports:
   - path: github.com/HugoBlox/kit/modules/integrations/netlify
   - path: github.com/HugoBlox/kit/modules/blox

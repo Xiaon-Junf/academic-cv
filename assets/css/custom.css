@@ -1,0 +1,96 @@
+/* Research portfolio visual system. */
+:root {
+  --research-ink: #102a43;
+  --research-muted: #52606d;
+  --research-teal: #0f766e;
+  --research-sand: #f4efe6;
+  --research-blue: #dbeafe;
+  --research-page-background: #f7f5f0;
+  /* Lower alpha values reveal more of the fieldwork photo behind the page. */
+  --research-background-overlay-top: rgba(244, 239, 230, 0.38);
+  --research-background-overlay-bottom: rgba(255, 255, 255, 0.867);
+}
+
+.dark {
+  --research-ink: #e2eaf3;
+  --research-muted: #b6c4d5;
+  --research-teal: #5eead4;
+  --research-page-background: #0b1220;
+  /* Dark-mode overlay: keep the photo visible while giving light text enough contrast. */
+  --research-background-overlay-top: rgba(8, 18, 32, 0.58);
+  --research-background-overlay-bottom: rgba(9, 18, 32, 0.88);
+}
+
+body {
+  background:
+    linear-gradient(180deg, var(--research-background-overlay-top), var(--research-background-overlay-bottom) 42rem),
+    /* Hugo copies static/media/research/fieldwork.jpg to this public URL. */
+    url('/media/research/fieldwork.jpg') center top / 100% auto no-repeat fixed;
+  background-color: var(--research-page-background);
+  color: var(--research-ink);
+}
+
+main {
+  position: relative;
+}
+
+main::before {
+  position: absolute;
+  z-index: -1;
+  top: -8rem;
+  right: 5%;
+  width: 14rem;
+  height: 14rem;
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.08);
+  content: '';
+  filter: blur(1px);
+}
+
+article .prose img,
+.article-grid img {
+  border-radius: 0.9rem;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
+}
+
+article .prose figure,
+article .prose p:has(> img) {
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+}
+
+article .prose figcaption,
+article .prose em {
+  display: block;
+  margin-top: -1.25rem;
+  color: var(--research-muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+article .prose h2 {
+  color: var(--research-teal);
+  letter-spacing: -0.02em;
+}
+
+article .prose h3 {
+  color: var(--research-ink);
+}
+
+.article-grid > article {
+  border: 1px solid rgba(15, 118, 110, 0.14);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.article-grid > article:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+}
+
+@media (max-width: 768px) {
+  body {
+    background-attachment: scroll;
+    background-size: auto 36rem;
+  }
+}

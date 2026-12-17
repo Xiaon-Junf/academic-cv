@@ -67,3 +67,63 @@ Desktop.ini
 
 *.log
 npm-debug.log*
+
+# Hugo module vendoring (regenerate with: hugo mod vendor)
+_vendor/
+
+.serena/
+
+# ============================================================================
+# Additional Build / Dependency Logs
+# ============================================================================
+
+# pnpm / Yarn / npm
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+npm-debug.log*
+
+# ============================================================================
+# Environment Files
+# ============================================================================
+
+.env.*
+!.env.example
+
+# ============================================================================
+# Local Caches & Temporary Files
+# ============================================================================
+
+.cache/
+.tmp/
+tmp/
+*.swp
+*.swo
+*.bak
+
+# Hugo local cache
+.hugo_cache/
+
+# Netlify CLI / deploy cache
+.netlify/
+
+# ============================================================================
+# Editor / IDE Local State
+# ============================================================================
+
+# VS Code / Cursor local settings，保留共享的扩展推荐
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# JetBrains
+.idea/
+
+# Local workflow notes from agent workflows
+.workflow/
+
+# ============================================================================
+# Optional: Cursor local files
+# ============================================================================
+# 注意：如果以后把 .cursor/rules 作为项目规则提交，不要忽略整个 .cursor/
+# .cursor/
