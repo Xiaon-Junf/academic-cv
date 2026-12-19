@@ -31,18 +31,18 @@ sections:
       avatar:
         size: medium
         shape: circle
-  - block: markdown
-    content:
-      title: 'Research trajectory'
-      subtitle: ''
-      text: |-
-        My work follows one question: how can visual systems remain useful when the environment breaks the assumptions of standard computer vision?
+  # - block: markdown
+  #   content:
+  #     title: 'Research trajectory'
+  #     subtitle: ''
+  #     text: |-
+  #       My work follows one question: how can visual systems remain useful when the environment breaks the assumptions of standard computer vision?
 
-        I began with underwater stereo calibration and 3D reconstruction, then extended that foundation into fish pose perception, dataset construction, and behavior-oriented sensing in real aquatic environments. In parallel, I studied domain generalization for crowd counting through feature decoupling and frequency-task alignment.
+  #       I began with underwater stereo calibration and 3D reconstruction, then extended that foundation into fish pose perception, dataset construction, and behavior-oriented sensing in real aquatic environments. In parallel, I studied domain generalization for crowd counting through feature decoupling and frequency-task alignment.
 
-        The projects below are the core of my research path: one connected underwater perception project and two complementary studies of robust visual representation learning.
-    design:
-      columns: '1'
+  #       The projects below are the core of my research path: one connected underwater perception project and two complementary studies of robust visual representation learning.
+  #   design:
+  #     columns: '1'
   - block: collection
     id: research
     content:
@@ -59,12 +59,12 @@ sections:
       show_date: false
       show_read_time: false
       show_read_more: true
-  - block: markdown
-    content:
-      title: 'Research direction'
-      text: |-
-        I am interested in computer vision, 3D perception, machine learning, and embodied intelligence - especially where data collection, physical constraints, and distribution shift matter as much as the model architecture.
-    design:
-      columns: '1'
+  # - block: markdown
+  #   content:
+  #     title: 'Research direction'
+  #     text: |-
+  #       I am interested in computer vision, 3D perception, machine learning, and embodied intelligence - especially where data collection, physical constraints, and distribution shift matter as much as the model architecture.
+  #   design:
+  #     columns: '1'
 
 ---
