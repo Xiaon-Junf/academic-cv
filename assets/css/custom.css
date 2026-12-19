@@ -6,6 +6,10 @@
   --research-sand: #f4efe6;
   --research-blue: #dbeafe;
   --research-page-background: #f7f5f0;
+  /* Overall page width: fits a 1152px main column plus the two 256px sidebars. */
+  --research-layout-max-width: 104rem;
+  /* Increase this value for wider article text, or use none for the full main column. */
+  --research-content-max-width: 100ch;
   /* Lower alpha values reveal more of the fieldwork photo behind the page. */
   --research-background-overlay-top: rgba(244, 239, 230, 0.38);
   --research-background-overlay-bottom: rgba(255, 255, 255, 0.867);
@@ -30,6 +34,10 @@ body {
   color: var(--research-ink);
 }
 
+.page-body > div.mx-auto.flex.max-w-screen-xl {
+  max-width: var(--research-layout-max-width);
+}
+
 main {
   position: relative;
 }
@@ -45,6 +53,11 @@ main::before {
   background: rgba(14, 116, 144, 0.08);
   content: '';
   filter: blur(1px);
+}
+
+article .prose {
+  width: 100%;
+  max-width: var(--research-content-max-width);
 }
 
 article .prose img,
@@ -88,9 +101,208 @@ article .prose h3 {
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
 }
 
+.pointcloud-viewer {
+  margin: 2.25rem 0 2.75rem;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 1rem;
+  background: #0d0d0d;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+  color: #e5edf5;
+  font-size: 0.9rem;
+}
+
+.pointcloud-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  background: #121a24;
+}
+
+.pointcloud-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.pointcloud-title {
+  color: #f8fafc;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.pointcloud-count {
+  color: #9fb0c3;
+  font-size: 0.78rem;
+}
+
+.pointcloud-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pointcloud-switch {
+  display: inline-flex;
+  padding: 0.18rem;
+  border-radius: 999px;
+  background: #1d2a38;
+}
+
+.pointcloud-switch button,
+.pointcloud-reset {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.pointcloud-switch button {
+  padding: 0.36rem 0.75rem;
+  border-radius: 999px;
+  background: transparent;
+  color: #a9bacb;
+}
+
+.pointcloud-switch button:hover {
+  color: #f8fafc;
+}
+
+.pointcloud-switch button.is-active {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.pointcloud-reset {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 0.55rem;
+  background: transparent;
+  color: #d7e3ef;
+}
+
+.pointcloud-reset:hover {
+  border-color: rgba(94, 234, 212, 0.7);
+  color: #ffffff;
+}
+
+.pointcloud-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 300px;
+  background: #0d0d0d;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pointcloud-stage:active {
+  cursor: grabbing;
+}
+
+.pointcloud-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pointcloud-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(13, 13, 13, 0.78);
+  color: #cbd5e1;
+  font-size: 0.88rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.pointcloud-status[hidden] {
+  display: none;
+}
+
+.pointcloud-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1.25rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  background: #121a24;
+  color: #a8bacd;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.pointcloud-legends {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem 1rem;
+  flex-wrap: wrap;
+}
+
+.pointcloud-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.pointcloud-dot {
+  display: inline-block;
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 999px;
+}
+
+.pointcloud-dot--left {
+  background: #ff4d4d;
+}
+
+.pointcloud-dot--right {
+  background: #60a5fa;
+}
+
+.pointcloud-axis {
+  font-weight: 700;
+}
+
+.pointcloud-axis--x {
+  color: #ff6b6b;
+}
+
+.pointcloud-axis--y {
+  color: #6ee7b7;
+}
+
+.pointcloud-axis--z {
+  color: #7dd3fc;
+}
+
+.pointcloud-hint {
+  color: #93a7bc;
+}
+
 @media (max-width: 768px) {
   body {
     background-attachment: scroll;
     background-size: auto 36rem;
+  }
+
+  .pointcloud-stage {
+    min-height: 240px;
   }
 }

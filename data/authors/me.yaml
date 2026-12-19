@@ -14,7 +14,7 @@ status:
   icon: "☕️"
 role: Undergraduate Researcher in Computer Vision. The Team Leader of The CS Software Innovation Team.
 bio: |
-  I am a Computer Science and Technology undergraduate at Guangdong Ocean University. My research focuses on computer vision, 3D perception, and robust visual learning, with projects spanning underwater fish pose estimation and domain-generalized crowd counting.
+  I am a Computer Science and Technology undergraduate at Guangdong Ocean University. My major research focuses on 3D computer vision (especially underwater 3D reconstruction and 3D marine lives perception). I am also interested in world models like [Atlas](https://worldlabs.ai/blog/atlas-paper).
 
 affiliations:
   - name: Guangdong Ocean University
@@ -39,7 +39,6 @@ interests:
   - Computer Vision
   - Artificial Intelligence
   - Machine Learning
-  - Embodied Intelligence
 
 education:
   - degree: Bachelor of Computer Science and Technology
