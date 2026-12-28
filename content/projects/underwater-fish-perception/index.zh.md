@@ -250,7 +250,7 @@ $$\delta u(\theta_a)\;\sim\;\frac{f\,\Delta}{2A}\left(1-\frac{1}{n_w^2}\right)\t
 首先，将像素坐标 $\mathbf{p}_c$ 去掉空气焦距和主点，变换到焦距为 1 的归一化成像平面：
 
 $$
-x_d = \frac{u_c - c_{x,c}}{f_{x,c}}, \qquad y_d = \frac{v_c - c_{y,c}}{f_{y,c}} \tag{1}
+x_d = \frac{u_c - c_{x,c}}{f_{x,c}}, \qquad y_d = \frac{v_c - c_{y,c}}{f_{y,c}} \tag{3}
 $$
 
 其中，$\mathbf{p}_c = (u_c, v_c)^T$，指关键点在相机 $c$ 原始带畸变图像上的像素坐标（即“逆去畸变”后的 2D GT），$(x_d, y_d)$ 是仍然带有镜头畸变的归一化像面坐标（下标 $d$ 表示 distorted），等式右侧的分母意为将焦距变换为单位1，把像素单位转换为无量纲的视角坐标，剥离相机传感器分辨率和焦距的影响。
@@ -260,45 +260,45 @@ $$
 $$\begin{aligned}
 x_d &= \tilde{x}\,(1 + k_{1,c} r^2 + k_{2,c} r^4) + 2 p_{1,c} \tilde{x}\tilde{y} + p_{2,c}(r^2 + 2\tilde{x}^2), \\
 y_d &= \tilde{y}\,(1 + k_{1,c} r^2 + k_{2,c} r^4) + p_{1,c}(r^2 + 2\tilde{y}^2) + 2 p_{2,c} \tilde{x}\tilde{y},
-\end{aligned} \qquad r^2 = \tilde{x}^2 + \tilde{y}^2 \tag{2}$$
+\end{aligned} \qquad r^2 = \tilde{x}^2 + \tilde{y}^2 \tag{4}$$
 
 $(\tilde{x}, \tilde{y})$ 是去除**镜头自身光学畸变**（不含水下折射）后的归一化坐标；$r$ 是该点到光轴的径向距离。由已知 $(x_d, y_d)$ 反解出 $(\tilde{x}, \tilde{y})$，从而还原光线进入镜头前在**空气中**的真实方向。
 
 其次，构造空气中的单位入射光线，光线从相机物理光心 $\mathbf{O}_c = (0,0,0)^T$ 逆向出发，沿方向 $(\tilde{x}, \tilde{y}, 1)^T$ 射向平口玻璃(flat port)内表面，归一化后得：
 
-$$\mathbf{r}_{a,c} = \frac{(\tilde{x},\ \tilde{y},\ 1)^T}{\sqrt{\tilde{x}^2 + \tilde{y}^2 + 1}} \tag{3}$$
+$$\mathbf{r}_{a,c} = \frac{(\tilde{x},\ \tilde{y},\ 1)^T}{\sqrt{\tilde{x}^2 + \tilde{y}^2 + 1}} \tag{5}$$
 
-$\mathbf{r}_{a,c}$ 是相机 $c$ 坐标系下空气中的单位光线方向向量（$\|\mathbf{r}_{a,c}\|=1$）。(3)式作为下一步三维光线追踪的初始入射方向。
+$\mathbf{r}_{a,c}$ 是相机 $c$ 坐标系下空气中的单位光线方向向量（$\|\mathbf{r}_{a,c}\|=1$）。(5)式作为下一步三维光线追踪的初始入射方向。
 
 ##### 2.1.2. 光线追踪穿过平板玻璃（空气 $\to$ 玻璃 $\to$ 水）
 定义玻璃内表面是法向量为 $\mathbf{N}_c$ 到原点距离为 $d_c$ 的平面，任意相机 $c$ 坐标系下的三维点 $\mathbf{X}_c$ 在法线方向 $\mathbf{N}_c$ 上的投影长度为 $\mathbf{N}_c^T \mathbf{X}_c = d_c$。将从原点出发的射线 $\mathbf{X}(s) = s\,\mathbf{r}_{a,c}$ 代入平面方程，解得行进距离 $s_{1,c}$ 与交点 $\mathbf{P}_{1,c}$：
 
-$$s_{1,c} = \frac{d_c}{\mathbf{N}_c^T \mathbf{r}_{a,c}}, \qquad \mathbf{P}_{1,c} = s_{1,c}\,\mathbf{r}_{a,c} \tag{4}$$
+$$s_{1,c} = \frac{d_c}{\mathbf{N}_c^T \mathbf{r}_{a,c}}, \qquad \mathbf{P}_{1,c} = s_{1,c}\,\mathbf{r}_{a,c} \tag{6}$$
 
-其中，$s_{1,c} > 0$ 是光线从光心飞到玻璃内表面的欧氏距离；$\mathbf{P}_{1,c}$ 是光线打在玻璃内表面上的三维点。式(4)描述的是确定第一次折射发生的三维空间位置。
+其中，$s_{1,c} > 0$ 是光线从光心飞到玻璃内表面的欧氏距离；$\mathbf{P}_{1,c}$ 是光线打在玻璃内表面上的三维点。式(6)描述的是确定第一次折射发生的三维空间位置。
 
 当单位入射光线 $\mathbf{v}_{\mathrm{in}}$ 从折射率为 $n_1$ 的介质穿过法向为 $\mathbf{N}_c$（指向出射介质一侧）的界面进入折射率为 $n_2$ 的介质时，单位出射光线 $\mathbf{v}_{\mathrm{out}} = \mathcal{S}(\mathbf{v}_{\mathrm{in}}; n_1, n_2)$ 为：
 
-$$\mathcal{S}(\mathbf{v}_{\mathrm{in}}; n_1, n_2) = \rho\,\mathbf{v}_{\mathrm{in}} - \Big(\rho\cos\theta_1 - \sqrt{1 - \rho^2(1 - \cos^2\theta_1)}\Big)\mathbf{N}_c \tag{5}$$
+$$\mathcal{S}(\mathbf{v}_{\mathrm{in}}; n_1, n_2) = \rho\,\mathbf{v}_{\mathrm{in}} - \Big(\rho\cos\theta_1 - \sqrt{1 - \rho^2(1 - \cos^2\theta_1)}\Big)\mathbf{N}_c \tag{7}$$
 
 其中：
 * $\rho = \dfrac{n_1}{n_2}$：两种介质的相对折射率之比；
 * $\cos\theta_1 = \mathbf{N}_c^T \mathbf{v}_{\mathrm{in}}$：入射角 $\theta_1$ 的余弦（因 $\mathbf{N}_c$ 与 $\mathbf{v}_{\mathrm{in}}$ 均指向水体一侧，$\cos\theta_1 > 0$）；
 * 根号项 $\sqrt{1 - \rho^2(1 - \cos^2\theta_1)} = \sqrt{1 - \rho^2\sin^2\theta_1} = \cos\theta_2$ 是折射角 $\theta_2$ 的余弦（即 $n_1\sin\theta_1 = n_2\sin\theta_2$ 的直接推论）。
-* **作用**：在三维向量空间中直接计算折射后的新方向，无需显式求角度或旋转平面。式 (5) 等价于把切向分量乘以 $\rho$（满足斯涅尔定律）、把法向分量替换为 $\cos\theta_2\,\mathbf{N}_c$（保证出射向量仍为单位长）。
+* **作用**：在三维向量空间中直接计算折射后的新方向，无需显式求角度或旋转平面。式 (7) 等价于把切向分量乘以 $\rho$（满足斯涅尔定律）、把法向分量替换为 $\cos\theta_2\,\mathbf{N}_c$（保证出射向量仍为单位长）。
 
 按物理顺序依次执行：
 
 1. **空气 $\to$ 玻璃折射**（在 $\mathbf{P}_{1,c}$ 处）：
-   $$\mathbf{r}_{g,c} = \mathcal{S}(\mathbf{r}_{a,c};\, n_a, n_g) \tag{6}$$
+   $$\mathbf{r}_{g,c} = \mathcal{S}(\mathbf{r}_{a,c};\, n_a, n_g) \tag{8}$$
 2. **穿过玻璃到达外表面**（外表面平面方程为 $\mathbf{N}_c^T \mathbf{X} = d_c + t_{\mathrm{glass},c}$，将 $\mathbf{P}_{1,c} + s_{2,c}\,\mathbf{r}_{g,c}$ 代入并利用 $\mathbf{N}_c^T \mathbf{P}_{1,c} = d_c$）：
-   $$s_{2,c} = \frac{t_{\mathrm{glass},c}}{\mathbf{N}_c^T \mathbf{r}_{g,c}}, \qquad \mathbf{P}_{2,c} = \mathbf{P}_{1,c} + s_{2,c}\,\mathbf{r}_{g,c} \tag{7}$$
+   $$s_{2,c} = \frac{t_{\mathrm{glass},c}}{\mathbf{N}_c^T \mathbf{r}_{g,c}}, \qquad \mathbf{P}_{2,c} = \mathbf{P}_{1,c} + s_{2,c}\,\mathbf{r}_{g,c} \tag{9}$$
 3. **玻璃 $\to$ 水折射**（在 $\mathbf{P}_{2,c}$ 处）：
-   $$\mathbf{r}_{w,c} = \mathcal{S}(\mathbf{r}_{g,c};\, n_g, n_w) \tag{8}$$
+   $$\mathbf{r}_{w,c} = \mathcal{S}(\mathbf{r}_{g,c};\, n_g, n_w) \tag{10}$$
 
 * **符号**：$s_{2,c}$ 是光线在玻璃内部穿行的路径长度；$\mathbf{P}_{2,c}$ 是光线穿出玻璃外表面的三维临界点；$\mathbf{r}_{g,c}, \mathbf{r}_{w,c}$ 分别是玻璃中、水中的单位光线方向。
 * **作用**：得到像素 $\mathbf{p}_c$ 在**相机 $c$ 坐标系**下对应的水下三维射线：
-  $$\boldsymbol{\ell}_c(s) = \mathbf{P}_{2,c} + s\,\mathbf{r}_{w,c}, \qquad s \ge 0 \tag{9}$$
+  $$\boldsymbol{\ell}_c(s) = \mathbf{P}_{2,c} + s\,\mathbf{r}_{w,c}, \qquad s \ge 0 \tag{11}$$
   （注意：虽然 $\mathbf{r}_{w,c}$ 最终只取决于 $n_a/n_w$，但 $\mathbf{P}_{2,c}$ 依赖 $t_{\mathrm{glass},c}$ 和 $n_g$，所以玻璃厚度与折射率决定了水下射线的横向平移起点。）
 
 ##### 2.1.3. 轴向相机的等效变换
@@ -313,29 +313,29 @@ $$\mathcal{S}(\mathbf{v}_{\mathrm{in}}; n_1, n_2) = \rho\,\mathbf{v}_{\mathrm{in
 
 第一步是求虚拟光心 $\mathbf{C}_{v,c}$（水下射线反向延长线与折射轴的交点）。令折射轴上一点 $\mathbf{Q}_1(\alpha) = \alpha\,\mathbf{N}_c$，水下射线反向延长线上一点 $\mathbf{Q}_2(\beta) = \mathbf{P}_{2,c} - \beta\,\mathbf{r}_{w,c}$。求解两直线最近点条件 $(\mathbf{Q}_1 - \mathbf{Q}_2) \perp \mathbf{N}_c$ 且 $(\mathbf{Q}_1 - \mathbf{Q}_2) \perp \mathbf{r}_{w,c}$，记 $c_w = \mathbf{N}_c^T \mathbf{r}_{w,c}$（即水中光线与法向夹角 $\theta_w$ 的余弦），当光线不与法向平行（$1 - c_w^2 > 0$）时有闭式解：
 
-$$\alpha^\ast = \frac{\mathbf{N}_c^T \mathbf{P}_{2,c} - c_w\,(\mathbf{r}_{w,c}^T \mathbf{P}_{2,c})}{1 - c_w^2}, \qquad \beta^\ast = \frac{\mathbf{r}_{w,c}^T \mathbf{P}_{2,c} - c_w\,(\mathbf{N}_c^T \mathbf{P}_{2,c})}{1 - c_w^2} \tag{10}$$
+$$\alpha^\ast = \frac{\mathbf{N}_c^T \mathbf{P}_{2,c} - c_w\,(\mathbf{r}_{w,c}^T \mathbf{P}_{2,c})}{1 - c_w^2}, \qquad \beta^\ast = \frac{\mathbf{r}_{w,c}^T \mathbf{P}_{2,c} - c_w\,(\mathbf{N}_c^T \mathbf{P}_{2,c})}{1 - c_w^2} \tag{12}$$
 
-$$\mathbf{C}_{v,c} = \frac{1}{2}\Big(\alpha^\ast \mathbf{N}_c + \mathbf{P}_{2,c} - \beta^\ast \mathbf{r}_{w,c}\Big) = \alpha^\ast \mathbf{N}_c \tag{11}$$
+$$\mathbf{C}_{v,c} = \frac{1}{2}\Big(\alpha^\ast \mathbf{N}_c + \mathbf{P}_{2,c} - \beta^\ast \mathbf{r}_{w,c}\Big) = \alpha^\ast \mathbf{N}_c \tag{13}$$
 
 （当光线沿法向垂直入射、$1 - c_w^2 \approx 0$ 时，代码直接取 $\mathbf{C}_{v,c} = \mathbf{0}$。）
 
 * **符号**：$\alpha^\ast$ 是虚拟光心在折射轴上的有符号坐标（通常为负，表示光心沿 $-\mathbf{N}_c$ 向相机后方移动）；$\beta^\ast$ 是从 $\mathbf{P}_{2,c}$ 沿 $-\mathbf{r}_{w,c}$ 回退到折射轴的距离；由于两直线在平板模型下严格共面相交，$\alpha^\ast\mathbf{N}_c = \mathbf{P}_{2,c} - \beta^\ast\mathbf{r}_{w,c}$，取中点仅用于数值稳定。
-* **与式 (2) 的联系**：当 $\mathbf{N}_c = (0,0,1)^T$、$t_{\mathrm{glass},c} = 0$ 且取近轴小角度极限时，式 (10) 恰好退化为 $\alpha^\ast \to -d_c(n_w - 1) = z_v$！不同之处在于，这里是**精确非近轴解**，每个视场角 $\theta_a$ 都有自己独立的 $\alpha^\ast(\theta_a)$（视角越大，虚拟光心后移越多，这就是轴向相机的焦散/非单视点效应）。
+* **与式 (2) 的联系**：当 $\mathbf{N}_c = (0,0,1)^T$、$t_{\mathrm{glass},c} = 0$ 且取近轴小角度极限时，式 (12) 恰好退化为 $\alpha^\ast \to -d_c(n_w - 1) = z_v$！不同之处在于，这里是**精确非近轴解**，每个视场角 $\theta_a$ 都有自己独立的 $\alpha^\ast(\theta_a)$（视角越大，虚拟光心后移越多，这就是轴向相机的焦散/非单视点效应）。
 
 第二步是设虚拟相机位姿并归一化观测坐标。在实践代码中，将虚拟相机姿态设为与实相机平行（无旋转，仅平移到 $\mathbf{C}_{v,c}$）：
 
-$$\mathbf{R}_{v,c} = \mathbf{I}_3, \qquad \mathbf{t}_{v,c} = -\mathbf{C}_{v,c} \tag{12}$$
+$$\mathbf{R}_{v,c} = \mathbf{I}_3, \qquad \mathbf{t}_{v,c} = -\mathbf{C}_{v,c} \tag{14}$$
 
 同时把水中光线方向 $\mathbf{r}_{w,c} = (r_{w,c,x},\ r_{w,c,y},\ r_{w,c,z})^T$ 做齐次归一化，得到虚拟相机在 $z=1$ 平面上的观测坐标 $\mathbf{m}_c$：
 
-$$\mathbf{m}_c = \begin{pmatrix} m_{c,x} \\ m_{c,y} \end{pmatrix} = \begin{pmatrix} r_{w,c,x} / r_{w,c,z} \\ r_{w,c,y} / r_{w,c,z} \end{pmatrix} \tag{13}$$
+$$\mathbf{m}_c = \begin{pmatrix} m_{c,x} \\ m_{c,y} \end{pmatrix} = \begin{pmatrix} r_{w,c,x} / r_{w,c,z} \\ r_{w,c,y} / r_{w,c,z} \end{pmatrix} \tag{15}$$
 
 并构造一台 `SimplePinhole` 虚拟相机，其焦距 $\bar{f}_c$ 与虚拟主点 $(c_{v,c,x}, c_{v,c,y})$ 为：
 
-$$\bar{f}_c = \frac{f_{x,c} + f_{y,c}}{2}, \qquad c_{v,c,x} = u_c - \bar{f}_c\,m_{c,x}, \qquad c_{v,c,y} = v_c - \bar{f}_c\,m_{c,y} \tag{14}$$
+$$\bar{f}_c = \frac{f_{x,c} + f_{y,c}}{2}, \qquad c_{v,c,x} = u_c - \bar{f}_c\,m_{c,x}, \qquad c_{v,c,y} = v_c - \bar{f}_c\,m_{c,y} \tag{16}$$
 
 * **符号**：$\mathbf{I}_3$ 为 $3\times 3$ 单位矩阵；$(\mathbf{R}_{v,c}, \mathbf{t}_{v,c})$ 是实相机到虚拟相机的刚体变换（`virtual_from_real`），把实相机坐标 $\mathbf{X}_c$ 变为 $\mathbf{X}_{v,c} = \mathbf{X}_c - \mathbf{C}_{v,c}$；$\mathbf{m}_c$ 是虚拟针孔相机下的无畸变归一化像面点。
-* **作用**：式 (14) 刻意配平了虚拟主点，使得把原像素 $\mathbf{p}_c=(u_c, v_c)^T$ 代入这台虚拟针孔相机反投影时，$(u_c - c_{v,c,x})/\bar{f}_c = m_{c,x}$、$(v_c - c_{v,c,y})/\bar{f}_c = m_{c,y}$，精确还原出水中光线方向 $\mathbf{r}_{w,c}$。因此**在纯三角化阶段，$\bar{f}_c$ 的具体取值会完全消掉，不影响 3D 点结果**；它只在第 6 步 BA 计算像素尺度重投影误差时起到把角度误差换算为像素误差的缩放作用。
+* **作用**：式 (16) 刻意配平了虚拟主点，使得把原像素 $\mathbf{p}_c=(u_c, v_c)^T$ 代入这台虚拟针孔相机反投影时，$(u_c - c_{v,c,x})/\bar{f}_c = m_{c,x}$、$(v_c - c_{v,c,y})/\bar{f}_c = m_{c,y}$，精确还原出水中光线方向 $\mathbf{r}_{w,c}$。因此**在纯三角化阶段，$\bar{f}_c$ 的具体取值会完全消掉，不影响 3D 点结果**；它只在第 6 步 BA 计算像素尺度重投影误差时起到把角度误差换算为像素误差的缩放作用。
 
 ##### 2.1.4. 将左右虚拟相机统一到世界坐标系（左相机坐标系）
 在上文第1章中，外参 $\mathbf{T} = (\mathbf{R} \mid \mathbf{t})$ 定义为 `camera_R` $\to$ `camera_L`（即 $\mathbf{X}_{\mathrm{world}} = \mathbf{R}\mathbf{X}_R + \mathbf{t}$）。
@@ -345,18 +345,18 @@ $$\bar{f}_c = \frac{f_{x,c} + f_{y,c}}{2}, \qquad c_{v,c,x} = u_c - \bar{f}_c\,m
 
 再将第 2.1.3. 小节的 `virtual_from_real`（$\mathbf{X}_{v,c} = \mathbf{X}_c - \mathbf{C}_{v,c}$）复合上去，得到左右虚拟相机的 $3 \times 4$ 投影矩阵 $\mathbf{P}_L, \mathbf{P}_R$：
 
-$$\mathbf{P}_L = \big(\mathbf{I}_3 \ \big|\ -\mathbf{C}_{v,L}\big), \qquad \mathbf{P}_R = \big(\mathbf{R}^T \ \big|\ -\mathbf{R}^T \mathbf{t} - \mathbf{C}_{v,R}\big) \tag{15}$$
+$$\mathbf{P}_L = \big(\mathbf{I}_3 \ \big|\ -\mathbf{C}_{v,L}\big), \qquad \mathbf{P}_R = \big(\mathbf{R}^T \ \big|\ -\mathbf{R}^T \mathbf{t} - \mathbf{C}_{v,R}\big) \tag{17}$$
 
-$\mathbf{P}_L, \mathbf{P}_R \in \mathbb{R}^{3 \times 4}$ 将世界坐标系下的齐次三维点 $\tilde{\mathbf{X}}_{\mathrm{world}} = (X, Y, Z, 1)^T$ 直接映射到左、右虚拟相机坐标系：$\mathbf{X}_{v,c} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}}$。式(15)是将两条原本定义在各自相机坐标系下的水下射线，统一表达到了同一个世界坐标系中。
+$\mathbf{P}_L, \mathbf{P}_R \in \mathbb{R}^{3 \times 4}$ 将世界坐标系下的齐次三维点 $\tilde{\mathbf{X}}_{\mathrm{world}} = (X, Y, Z, 1)^T$ 直接映射到左、右虚拟相机坐标系：$\mathbf{X}_{v,c} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}}$。式(17)是将两条原本定义在各自相机坐标系下的水下射线，统一表达到了同一个世界坐标系中。
 
 ##### 2.1.5. DLT 线性三角测量（求水下三维点 $\mathbf{X}_{\mathrm{world}}$）
 
 第一步是建立投影共线方程，在虚拟针孔模型下，三维点 $\tilde{\mathbf{X}}_{\mathrm{world}}$ 投影到虚拟像面应与观测 $\mathbf{m}_c = (m_{c,x}, m_{c,y})^T$ 重合，即存在深度因子 $\lambda_c > 0$ 使得：
 
-$$\lambda_c \begin{pmatrix} m_{c,x} \\ m_{c,y} \\ 1 \end{pmatrix} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}} = \begin{pmatrix} \mathbf{P}_c^{(1)} \tilde{\mathbf{X}}_{\mathrm{world}} \\ \mathbf{P}_c^{(2)} \tilde{\mathbf{X}}_{\mathrm{world}} \\ \mathbf{P}_c^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} \end{pmatrix}, \qquad c \in \{L, R\} \tag{16}$$
+$$\lambda_c \begin{pmatrix} m_{c,x} \\ m_{c,y} \\ 1 \end{pmatrix} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}} = \begin{pmatrix} \mathbf{P}_c^{(1)} \tilde{\mathbf{X}}_{\mathrm{world}} \\ \mathbf{P}_c^{(2)} \tilde{\mathbf{X}}_{\mathrm{world}} \\ \mathbf{P}_c^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} \end{pmatrix}, \qquad c \in \{L, R\} \tag{18}$$
 
 $\mathbf{P}_c^{(k)} \in \mathbb{R}^{1 \times 4}$ 表示矩阵 $\mathbf{P}_c$ 的第 $k$ 行（$k = 1, 2, 3$）；$\lambda_c = \mathbf{P}_c^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}}$ 是该点在虚拟相机 $c$ 下的 $z$ 深度。该式把未知深度 $\lambda_c$ 代入前两行消去，每台相机提供 2 条关于 $\tilde{\mathbf{X}}_{\mathrm{world}}$ 的齐次线性方程：
-  $$m_{c,x}\mathbf{P}_c^{(3)}\tilde{\mathbf{X}}_{\mathrm{world}} - \mathbf{P}_c^{(1)}\tilde{\mathbf{X}}_{\mathrm{world}} = 0, \qquad m_{c,y}\mathbf{P}_c^{(3)}\tilde{\mathbf{X}}_{\mathrm{world}} - \mathbf{P}_c^{(2)}\tilde{\mathbf{X}}_{\mathrm{world}} = 0 \tag{17}$$
+  $$m_{c,x}\mathbf{P}_c^{(3)}\tilde{\mathbf{X}}_{\mathrm{world}} - \mathbf{P}_c^{(1)}\tilde{\mathbf{X}}_{\mathrm{world}} = 0, \qquad m_{c,y}\mathbf{P}_c^{(3)}\tilde{\mathbf{X}}_{\mathrm{world}} - \mathbf{P}_c^{(2)}\tilde{\mathbf{X}}_{\mathrm{world}} = 0 \tag{19}$$
 
 第二步是堆叠求解（SVD）。将左右两台相机的 4 条方程堆成 $4 \times 4$ 矩阵 $\mathbf{A}$：
 
@@ -365,36 +365,36 @@ m_{L,x}\mathbf{P}_L^{(3)} - \mathbf{P}_L^{(1)} \\
 m_{L,y}\mathbf{P}_L^{(3)} - \mathbf{P}_L^{(2)} \\
 m_{R,x}\mathbf{P}_R^{(3)} - \mathbf{P}_R^{(1)} \\
 m_{R,y}\mathbf{P}_R^{(3)} - \mathbf{P}_R^{(2)}
-\end{pmatrix} \in \mathbb{R}^{4 \times 4}, \qquad \tilde{\mathbf{X}}_{\mathrm{world}}^\ast = \arg\min_{\|\tilde{\mathbf{X}}\|=1} \|\mathbf{A}\tilde{\mathbf{X}}\|_2 \tag{18}$$
+\end{pmatrix} \in \mathbb{R}^{4 \times 4}, \qquad \tilde{\mathbf{X}}_{\mathrm{world}}^\ast = \arg\min_{\|\tilde{\mathbf{X}}\|=1} \|\mathbf{A}\tilde{\mathbf{X}}\|_2 \tag{20}$$
 
 对 $\mathbf{A} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$ 做奇异值分解（SVD），取右奇异矩阵 $\mathbf{V}$ 的最后一列（最小奇异值对应的特征向量）作为 $\tilde{\mathbf{X}}_{\mathrm{world}}^\ast = (\tilde{X}, \tilde{Y}, \tilde{Z}, \tilde{W})^T$，去齐次化即得最终水下三维点坐标：
 
-$$\mathbf{X}_{\mathrm{world}} = \begin{pmatrix} \tilde{X}/\tilde{W} \\ \tilde{Y}/\tilde{W} \\ \tilde{Z}/\tilde{W} \end{pmatrix} \tag{19}$$
+$$\mathbf{X}_{\mathrm{world}} = \begin{pmatrix} \tilde{X}/\tilde{W} \\ \tilde{Y}/\tilde{W} \\ \tilde{Z}/\tilde{W} \end{pmatrix} \tag{21}$$
 
 * **符号**：$\mathbf{U}, \boldsymbol{\Sigma}, \mathbf{V}$ 为 $\mathbf{A}$ 的奇异值分解因子；$\tilde{W}$ 为齐次解的第 4 分量。
-* **几何直觉**：现实中因为 2D 标注噪声和标定误差，左右两条水下三维射线在空间中通常是**异面直线**（并不严格相交）。式 (18) 在代数误差最小意义下求出了两条水中射线的“交点”：
+* **几何直觉**：现实中因为 2D 标注噪声和标定误差，左右两条水下三维射线在空间中通常是**异面直线**（并不严格相交）。式 (20) 在代数误差最小意义下求出了两条水中射线的“交点”：
   * 左水中射线（世界系）：起点 $\mathbf{C}_{v,L}$，方向 $\mathbf{r}_{w,L}$；
   * 右水中射线（世界系）：起点 $\mathbf{R}\mathbf{C}_{v,R} + \mathbf{t}$，方向 $\mathbf{R}\mathbf{r}_{w,R}$。
 
 ##### 2.1.6. 有效性检验与非线性精化
 
 1. 正深度检验（Cheirality Check）：
-  $$\mathbf{P}_L^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} > 0 \quad \text{且} \quad \mathbf{P}_R^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} > 0 \tag{20}$$
+  $$\mathbf{P}_L^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} > 0 \quad \text{且} \quad \mathbf{P}_R^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} > 0 \tag{22}$$
   该式剔除落在任意一台虚拟相机背后的无效解（因为直线双向延伸可能在相机后方相交）。
 
 2. 三角化夹角检验：
   设两台虚拟相机光心在世界系中的位置为 $\mathbf{O}_{v,L} = \mathbf{C}_{v,L}$ 和 $\mathbf{O}_{v,R} = \mathbf{R}\mathbf{C}_{v,R} + \mathbf{t}$，计算两条视线在 $\mathbf{X}_{\mathrm{world}}$ 处的夹角 $\gamma$：
 
-  $$\cos\gamma = \frac{(\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,L})^T (\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,R})}{\|\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,L}\|\,\|\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,R}\|}, \qquad \gamma \ge \gamma_{\min} \tag{21}$$
+  $$\cos\gamma = \frac{(\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,L})^T (\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,R})}{\|\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,L}\|\,\|\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,R}\|}, \qquad \gamma \ge \gamma_{\min} \tag{23}$$
 
   $\gamma$ 是两道水中光线的交会角；$\gamma_{\min}$ 是最小允许夹角阈值（`min_tri_angle`）。当交会角过小时（目标太远或近乎平行光线），极小的像素误差会被放大成巨大的深度误差，此步用于过滤病态三角化点。
 
 3. 折射重投影残差（BA 精化，可选）：
   DLT 最小化的是代数误差；若要进一步把 $\mathbf{X}_{\mathrm{world}}$ 精化到像素重投影误差最优，可以直接在每像素的虚拟针孔相机中计算残差：
 
-  $$\mathbf{X}_{v,c} = \begin{pmatrix} X_{v,c} \\ Y_{v,c} \\ Z_{v,c} \end{pmatrix} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}}, \qquad \mathbf{e}_c = \begin{pmatrix} \bar{f}_c \dfrac{X_{v,c}}{Z_{v,c}} + c_{v,c,x} - u_c \\[8pt] \bar{f}_c \dfrac{Y_{v,c}}{Z_{v,c}} + c_{v,c,y} - v_c \end{pmatrix} = \bar{f}_c \begin{pmatrix} \dfrac{X_{v,c}}{Z_{v,c}} - m_{c,x} \\[8pt] \dfrac{Y_{v,c}}{Z_{v,c}} - m_{c,y} \end{pmatrix} \tag{22}$$
+  $$\mathbf{X}_{v,c} = \begin{pmatrix} X_{v,c} \\ Y_{v,c} \\ Z_{v,c} \end{pmatrix} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}}, \qquad \mathbf{e}_c = \begin{pmatrix} \bar{f}_c \dfrac{X_{v,c}}{Z_{v,c}} + c_{v,c,x} - u_c \\[8pt] \bar{f}_c \dfrac{Y_{v,c}}{Z_{v,c}} + c_{v,c,y} - v_c \end{pmatrix} = \bar{f}_c \begin{pmatrix} \dfrac{X_{v,c}}{Z_{v,c}} - m_{c,x} \\[8pt] \dfrac{Y_{v,c}}{Z_{v,c}} - m_{c,y} \end{pmatrix} \tag{24}$$
 
-  * **符号**：$\mathbf{X}_{v,c}$ 是当前三维点在虚拟相机 $c$ 坐标系下的三维坐标；$\mathbf{e}_c \in \mathbb{R}^2$ 是像素尺度的重投影残差向量；第二等号利用了式 (14) 对 $c_{v,c}$ 的定义。
+  * **符号**：$\mathbf{X}_{v,c}$ 是当前三维点在虚拟相机 $c$ 坐标系下的三维坐标；$\mathbf{e}_c \in \mathbb{R}^2$ 是像素尺度的重投影残差向量；第二等号利用了式 (16) 对 $c_{v,c}$ 的定义。
   * **作用**：在保持标定参数固定、仅优化三维点时，最小化 $\|\mathbf{e}_L\|^2 + \|\mathbf{e}_R\|^2$ 等价于**在虚拟针孔平面上做非线性最小二乘精化**，避免正向迭代投影 `IterativeProjection` 的巨大计算开销（每一步只需要一次解析光线追踪，不需要牛顿迭代求 3D $\to$ 2D 折射投影）。
 
 
