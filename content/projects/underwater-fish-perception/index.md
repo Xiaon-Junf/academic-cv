@@ -448,5 +448,5 @@ Three-dimensional fish pose can provide richer non-contact measurements than spa
 Shaojin Feng<br>
 Tong Li<br>
 Aiping Ye<br>
-Wentao Pan<br>
+[Wentao Pan](https://doom9527.github.io/blog/)<br>
 Zhuolan Wu

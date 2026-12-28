@@ -450,5 +450,5 @@ $$\mathbf{X}_{\mathrm{world}} = \begin{pmatrix} \tilde{X}/\tilde{W} \\ \tilde{Y}
 冯少金<br>
 李通<br>
 叶爱萍<br>
-潘文涛<br>
+[潘文涛(https://doom9527.github.io/blog/)]<br>
 伍卓澜
