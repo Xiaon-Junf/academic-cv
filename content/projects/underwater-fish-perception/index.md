@@ -221,10 +221,9 @@ These experiments established a practical stereo-vision foundation for subsequen
 
 
 
-<figure>
-  <img src="/media/research/underwater/image6.png" alt="Underwater depth-estimation comparison">
-  <!-- <figcaption>Qualitative depth comparison illustrating the domain gap between underwater imagery and land-trained stereo methods.</figcaption> -->
-</figure>
+
+
+
 
 
 ### 2. Fish pose perception and dataset construction
@@ -235,24 +234,187 @@ As the research direction expanded, I led a five-person project on 2D/3D fish po
 
 I contributed across the research lifecycle: problem formulation and literature review; stereo hardware selection and procurement; calibration and reconstruction experiments; field data collection; data curation and image processing; annotation-tool development and annotation protocol design; benchmark construction; model development and evaluation; and manuscript preparation and rebuttal.
 
-<figure>
-  <img src="/media/research/underwater/fishr-gcn.svg" alt="FisHR-GCN framework">
-  <!-- <figcaption>FisHR-GCN combines stereo/depth cues and fish-structure priors to support robust 3D pose estimation.</figcaption> -->
-</figure>
-
-<figure>
-  <img src="/media/research/underwater/annotation-tool.gif" alt="Annotation interface used during dataset preparation">
-  <!-- <figcaption>Annotation-tool demonstration: reviewing underwater frames and recording fish keypoints.</figcaption> -->
-</figure>
+#### 2.1. Underwater stereo matching, reconstruction, and depth estimation
 
 <figure>
   <img src="/media/research/underwater/image9.png" alt="Representative visual challenges in underwater fish perception">
   <!-- <figcaption>Representative challenges include turbidity, weak texture, illumination artifacts, occlusion, and difficult poses.</figcaption> -->
 </figure>
 
+
+<figure>
+  <img src="/media/research/underwater/image6.png" alt="Underwater depth-estimation comparison">
+  <!-- <figcaption>Qualitative depth comparison illustrating the domain gap between underwater imagery and land-trained stereo methods.</figcaption> -->
+</figure>
+
+The figures above illustrate several common visual challenges in underwater biological 3D reconstruction: semi-transparency, occlusion, uneven illumination under high-speed capture, dead fish, strong glare, and more. Although manually matching the same keypoint across both left and right views and then triangulating would be ideal for biological keypoint reconstruction, it doubles the annotation workload and is prohibitively expensive. Therefore, I first ran a strong depth-estimation model across all left views to assign initial depths to the 2D keypoints on the undistorted left images. Next, under the **epipolar matching** assumption, I applied **inverse triangulation** to project those keypoints onto the undistorted right images. Annotators then manually **shifted them horizontally first** and **fine-tuned them vertically** to resolve **epipolar matching failures** so that the left- and right-view keypoints matched accurately. This yields depth values under the linear model assumption; all left/right images and 2D annotations are then **inversely undistorted**—mapping keypoint coordinates from the undistorted images back to the raw distorted images—to obtain the left/right 2D ground truth. Finally, using the parameters from Chapter 1, underwater refractive ray-tracing triangulation is performed, as derived below. The GIF below shows the annotation tool GUI.
+
+<figure>
+  <img src="/media/research/underwater/annotation-tool.gif" alt="Annotation interface used during dataset preparation">
+  <!-- <figcaption>Annotation-tool demonstration: reviewing underwater frames and recording fish keypoints.</figcaption> -->
+</figure>
+
+##### 2.1.1. Image plane $\to$ camera lens $\to$ air
+
+First, remove the in-air focal lengths and principal point from the pixel coordinates $\mathbf{p}_c$ to transform them into the normalized image plane with unit focal length:
+
+$$
+x_d = \frac{u_c - c_{x,c}}{f_{x,c}}, \qquad y_d = \frac{v_c - c_{y,c}}{f_{y,c}} \tag{3}
+$$
+
+where $\mathbf{p}_c = (u_c, v_c)^T$ denotes the pixel coordinates of a keypoint on the raw distorted image of camera $c$ (i.e., the 2D ground truth after inverse undistortion), and $(x_d, y_d)$ are the normalized image-plane coordinates that still contain lens distortion (the subscript $d$ stands for distorted). The denominators normalize the focal length to unity, converting pixel units into dimensionless angular coordinates independent of sensor resolution and focal length.
+
+In the OpenCV model, the forward mapping from undistorted normalized coordinates $(\tilde{x}, \tilde{y})$ to distorted coordinates $(x_d, y_d)$ is:
+
+$$\begin{aligned}
+x_d &= \tilde{x}\,(1 + k_{1,c} r^2 + k_{2,c} r^4) + 2 p_{1,c} \tilde{x}\tilde{y} + p_{2,c}(r^2 + 2\tilde{x}^2), \\
+y_d &= \tilde{y}\,(1 + k_{1,c} r^2 + k_{2,c} r^4) + p_{1,c}(r^2 + 2\tilde{y}^2) + 2 p_{2,c} \tilde{x}\tilde{y},
+\end{aligned} \qquad r^2 = \tilde{x}^2 + \tilde{y}^2 \tag{4}$$
+
+Here, $(\tilde{x}, \tilde{y})$ are the normalized coordinates with the **lens's own optical distortion** removed (excluding underwater refraction), and $r$ is the radial distance from the optical axis. Inverting $(x_d, y_d)$ recovers $(\tilde{x}, \tilde{y})$, thereby restoring the true direction of the ray **in air** before entering the lens.
+
+Next, construct the unit incident ray in air. Tracing backward from the camera's physical optical center $\mathbf{O}_c = (0,0,0)^T$ along $(\tilde{x}, \tilde{y}, 1)^T$ toward the inner surface of the flat glass port (`flat port`) and normalizing yields:
+
+$$\mathbf{r}_{a,c} = \frac{(\tilde{x},\ \tilde{y},\ 1)^T}{\sqrt{\tilde{x}^2 + \tilde{y}^2 + 1}} \tag{5}$$
+
+where $\mathbf{r}_{a,c}$ is the unit ray direction vector in air in camera $c$'s coordinate frame ($\|\mathbf{r}_{a,c}\|=1$). Eq. (5) serves as the initial incident direction for the subsequent 3D ray tracing.
+
+##### 2.1.2. Ray tracing through the flat glass port (air $\to$ glass $\to$ water)
+Define the inner surface of the flat glass port as the plane with unit normal $\mathbf{N}_c$ at distance $d_c$ from the origin; any 3D point $\mathbf{X}_c$ in camera $c$'s frame on this plane satisfies $\mathbf{N}_c^T \mathbf{X}_c = d_c$. Substituting the ray $\mathbf{X}(s) = s\,\mathbf{r}_{a,c}$ originating at the optical center into the plane equation yields the travel distance $s_{1,c}$ and intersection point $\mathbf{P}_{1,c}$:
+
+$$s_{1,c} = \frac{d_c}{\mathbf{N}_c^T \mathbf{r}_{a,c}}, \qquad \mathbf{P}_{1,c} = s_{1,c}\,\mathbf{r}_{a,c} \tag{6}$$
+
+where $s_{1,c} > 0$ is the Euclidean distance from the optical center to the inner surface of the glass, and $\mathbf{P}_{1,c}$ is the 3D point where the ray hits the inner glass surface. Eq. (6) determines the 3D location of the first refraction.
+
+When a unit incident ray $\mathbf{v}_{\mathrm{in}}$ passes from a medium with refractive index $n_1$ across an interface with normal $\mathbf{N}_c$ (pointing toward the exiting medium) into a medium with refractive index $n_2$, the unit refracted ray $\mathbf{v}_{\mathrm{out}} = \mathcal{S}(\mathbf{v}_{\mathrm{in}}; n_1, n_2)$ is given by:
+
+$$\mathcal{S}(\mathbf{v}_{\mathrm{in}}; n_1, n_2) = \rho\,\mathbf{v}_{\mathrm{in}} - \Big(\rho\cos\theta_1 - \sqrt{1 - \rho^2(1 - \cos^2\theta_1)}\Big)\mathbf{N}_c \tag{7}$$
+
+where:
+* $\rho = \dfrac{n_1}{n_2}$ is the ratio of refractive indices between the two media;
+* $\cos\theta_1 = \mathbf{N}_c^T \mathbf{v}_{\mathrm{in}}$ is the cosine of the incidence angle $\theta_1$ (since both $\mathbf{N}_c$ and $\mathbf{v}_{\mathrm{in}}$ point toward the water side, $\cos\theta_1 > 0$);
+* the square-root term $\sqrt{1 - \rho^2(1 - \cos^2\theta_1)} = \sqrt{1 - \rho^2\sin^2\theta_1} = \cos\theta_2$ is the cosine of the refraction angle $\theta_2$ (a direct consequence of Snell's law $n_1\sin\theta_1 = n_2\sin\theta_2$).
+* **Role**: Directly computes the refracted direction in 3D vector space without explicitly solving for angles or rotating planes. Eq. (7) is equivalent to scaling the tangential component by $\rho$ (satisfying Snell's law) and replacing the normal component with $\cos\theta_2\,\mathbf{N}_c$ (preserving unit length).
+
+Following the physical order of propagation:
+
+1. **Air $\to$ glass refraction** (at $\mathbf{P}_{1,c}$):
+   $$\mathbf{r}_{g,c} = \mathcal{S}(\mathbf{r}_{a,c};\, n_a, n_g) \tag{8}$$
+2. **Propagation through the glass to the outer surface** (the outer surface plane is $\mathbf{N}_c^T \mathbf{X} = d_c + t_{\mathrm{glass},c}$; substituting $\mathbf{P}_{1,c} + s_{2,c}\,\mathbf{r}_{g,c}$ and using $\mathbf{N}_c^T \mathbf{P}_{1,c} = d_c$):
+   $$s_{2,c} = \frac{t_{\mathrm{glass},c}}{\mathbf{N}_c^T \mathbf{r}_{g,c}}, \qquad \mathbf{P}_{2,c} = \mathbf{P}_{1,c} + s_{2,c}\,\mathbf{r}_{g,c} \tag{9}$$
+3. **Glass $\to$ water refraction** (at $\mathbf{P}_{2,c}$):
+   $$\mathbf{r}_{w,c} = \mathcal{S}(\mathbf{r}_{g,c};\, n_g, n_w) \tag{10}$$
+
+* **Notation**: $s_{2,c}$ is the path length traveled inside the glass; $\mathbf{P}_{2,c}$ is the 3D exit point on the outer surface of the glass; $\mathbf{r}_{g,c}$ and $\mathbf{r}_{w,c}$ are the unit ray directions in glass and water, respectively.
+* **Result**: This gives the underwater 3D ray corresponding to pixel $\mathbf{p}_c$ in **camera $c$'s coordinate frame**:
+  $$\boldsymbol{\ell}_c(s) = \mathbf{P}_{2,c} + s\,\mathbf{r}_{w,c}, \qquad s \ge 0 \tag{11}$$
+  (Note: although the final direction $\mathbf{r}_{w,c}$ depends only on $n_a/n_w$, the exit point $\mathbf{P}_{2,c}$ depends on $t_{\mathrm{glass},c}$ and $n_g$, so the glass thickness and refractive index determine the lateral shift of the underwater ray origin.)
+
+##### 2.1.3. Equivalent axial camera transformation
+
+> TLDR: Construct a "virtual pinhole camera" for each pixel.
+
+Before proceeding, define two key symbols:
+* $\mathbf{C}_{v,c} \in \mathbb{R}^3$: the position of the **virtual pinhole camera optical center** constructed for pixel $\mathbf{p}_c$, expressed in the real camera $c$'s frame.
+* $\mathbf{P}_c \in \mathbb{R}^{3 \times 4}$: the world-to-camera projection matrix of virtual camera $c$ (`virtual_from_world`).
+
+A flat-port refractive camera is not a single-viewpoint (SVP) camera—underwater rays from different pixels do not intersect at the physical optical center $\mathbf{O}_c$. However, all rays are rotationally symmetric about the refraction axis $\mathbf{L}_{\mathrm{axis}}(\alpha) = \alpha\,\mathbf{N}_c$: every underwater ray $\boldsymbol{\ell}_c$ is coplanar with the refraction axis, so extending it backward necessarily intersects the refraction axis at a unique point $\mathbf{C}_{v,c}$. By treating **each individual pixel** as observed by an ordinary pinhole camera centered at $\mathbf{C}_{v,c}$, we can directly apply standard linear triangulation and reprojection formulas.
+
+The first step is to solve for the virtual optical center $\mathbf{C}_{v,c}$ (the intersection of the backward-extended underwater ray and the refraction axis). Let $\mathbf{Q}_1(\alpha) = \alpha\,\mathbf{N}_c$ lie on the refraction axis and $\mathbf{Q}_2(\beta) = \mathbf{P}_{2,c} - \beta\,\mathbf{r}_{w,c}$ lie on the backward extension of the underwater ray. Solving the closest-point conditions $(\mathbf{Q}_1 - \mathbf{Q}_2) \perp \mathbf{N}_c$ and $(\mathbf{Q}_1 - \mathbf{Q}_2) \perp \mathbf{r}_{w,c}$, and writing $c_w = \mathbf{N}_c^T \mathbf{r}_{w,c}$ (the cosine of the angle $\theta_w$ between the underwater ray and the normal), gives a closed-form solution whenever the ray is not parallel to the normal ($1 - c_w^2 > 0$):
+
+$$\alpha^\ast = \frac{\mathbf{N}_c^T \mathbf{P}_{2,c} - c_w\,(\mathbf{r}_{w,c}^T \mathbf{P}_{2,c})}{1 - c_w^2}, \qquad \beta^\ast = \frac{\mathbf{r}_{w,c}^T \mathbf{P}_{2,c} - c_w\,(\mathbf{N}_c^T \mathbf{P}_{2,c})}{1 - c_w^2} \tag{12}$$
+
+$$\mathbf{C}_{v,c} = \frac{1}{2}\Big(\alpha^\ast \mathbf{N}_c + \mathbf{P}_{2,c} - \beta^\ast \mathbf{r}_{w,c}\Big) = \alpha^\ast \mathbf{N}_c \tag{13}$$
+
+(When a ray is incident along the normal with $1 - c_w^2 \approx 0$, the implementation sets $\mathbf{C}_{v,c} = \mathbf{0}$ directly.)
+
+* **Notation**: $\alpha^\ast$ is the signed coordinate of the virtual optical center along the refraction axis (typically negative, indicating a backward shift along $-\mathbf{N}_c$ away from the port); $\beta^\ast$ is the distance back along $-\mathbf{r}_{w,c}$ from $\mathbf{P}_{2,c}$ to the refraction axis. Because the two lines are strictly coplanar and intersecting under the flat-port model, $\alpha^\ast\mathbf{N}_c = \mathbf{P}_{2,c} - \beta^\ast\mathbf{r}_{w,c}$; taking the midpoint is solely for numerical stability.
+* **Connection to Eq. (2)**: When $\mathbf{N}_c = (0,0,1)^T$, $t_{\mathrm{glass},c} = 0$, and the paraxial small-angle limit is taken, Eq. (12) reduces exactly to $\alpha^\ast \to -d_c(n_w - 1) = z_v$. The difference is that Eq. (12) is the **exact non-paraxial solution**: each field angle $\theta_a$ has its own $\alpha^\ast(\theta_a)$ (the larger the viewing angle, the farther back the virtual optical center shifts—the caustic / non-single-viewpoint effect of an axial camera).
+
+The second step sets the virtual camera pose and normalizes the observed coordinates. In the implementation, the virtual camera is oriented parallel to the real camera (no rotation, pure translation to $\mathbf{C}_{v,c}$):
+
+$$\mathbf{R}_{v,c} = \mathbf{I}_3, \qquad \mathbf{t}_{v,c} = -\mathbf{C}_{v,c} \tag{14}$$
+
+At the same time, homogeneously normalize the underwater ray direction $\mathbf{r}_{w,c} = (r_{w,c,x},\ r_{w,c,y},\ r_{w,c,z})^T$ to obtain the virtual camera's observation $\mathbf{m}_c$ on the $z=1$ plane:
+
+$$\mathbf{m}_c = \begin{pmatrix} m_{c,x} \\ m_{c,y} \end{pmatrix} = \begin{pmatrix} r_{w,c,x} / r_{w,c,z} \\ r_{w,c,y} / r_{w,c,z} \end{pmatrix} \tag{15}$$
+
+and construct a `SimplePinhole` virtual camera with focal length $\bar{f}_c$ and virtual principal point $(c_{v,c,x}, c_{v,c,y})$:
+
+$$\bar{f}_c = \frac{f_{x,c} + f_{y,c}}{2}, \qquad c_{v,c,x} = u_c - \bar{f}_c\,m_{c,x}, \qquad c_{v,c,y} = v_c - \bar{f}_c\,m_{c,y} \tag{16}$$
+
+* **Notation**: $\mathbf{I}_3$ is the $3\times 3$ identity matrix; $(\mathbf{R}_{v,c}, \mathbf{t}_{v,c})$ is the rigid transform from the real camera to the virtual camera (`virtual_from_real`), mapping $\mathbf{X}_c$ to $\mathbf{X}_{v,c} = \mathbf{X}_c - \mathbf{C}_{v,c}$; $\mathbf{m}_c$ is the undistorted normalized image point in the virtual pinhole camera.
+* **Role**: Eq. (16) deliberately chooses the virtual principal point so that back-projecting the original pixel $\mathbf{p}_c=(u_c, v_c)^T$ through this virtual pinhole camera yields $(u_c - c_{v,c,x})/\bar{f}_c = m_{c,x}$ and $(v_c - c_{v,c,y})/\bar{f}_c = m_{c,y}$, exactly recovering the underwater ray direction $\mathbf{r}_{w,c}$. Consequently, **during pure triangulation, the specific value of $\bar{f}_c$ cancels out completely and does not affect the resulting 3D point**; it only serves to scale angular errors into pixel units when computing pixel-scale reprojection errors during Step 6 bundle adjustment (BA).
+
+##### 2.1.4. Unifying the left and right virtual cameras in the world frame (left camera frame)
+In Chapter 1 above, the extrinsics $\mathbf{T} = (\mathbf{R} \mid \mathbf{t})$ are defined as `camera_R` $\to$ `camera_L` (i.e., $\mathbf{X}_{\mathrm{world}} = \mathbf{R}\mathbf{X}_R + \mathbf{t}$).
+* Triangulation, however, requires the inverse direction `world` $\to$ `camera`:
+  * For the left camera (the world frame coincides with the left camera frame): $\mathbf{X}_L = \mathbf{I}_3 \mathbf{X}_{\mathrm{world}} + \mathbf{0}$;
+  * For the right camera (inverting $\mathbf{X}_{\mathrm{world}} = \mathbf{R}\mathbf{X}_R + \mathbf{t}$): $\mathbf{X}_R = \mathbf{R}^T \mathbf{X}_{\mathrm{world}} - \mathbf{R}^T \mathbf{t}$.
+
+Composing this with `virtual_from_real` ($\mathbf{X}_{v,c} = \mathbf{X}_c - \mathbf{C}_{v,c}$) from Section 2.1.3 yields the $3 \times 4$ projection matrices $\mathbf{P}_L, \mathbf{P}_R$ of the left and right virtual cameras:
+
+$$\mathbf{P}_L = \big(\mathbf{I}_3 \ \big|\ -\mathbf{C}_{v,L}\big), \qquad \mathbf{P}_R = \big(\mathbf{R}^T \ \big|\ -\mathbf{R}^T \mathbf{t} - \mathbf{C}_{v,R}\big) \tag{17}$$
+
+$\mathbf{P}_L, \mathbf{P}_R \in \mathbb{R}^{3 \times 4}$ map a homogeneous 3D point in the world frame $\tilde{\mathbf{X}}_{\mathrm{world}} = (X, Y, Z, 1)^T$ directly into the left and right virtual camera frames: $\mathbf{X}_{v,c} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}}$. Eq. (17) expresses the two underwater rays—originally defined in their respective camera frames—in a single unified world coordinate frame.
+
+##### 2.1.5. DLT linear triangulation (solving for the underwater 3D point $\mathbf{X}_{\mathrm{world}}$)
+
+First, form the projective collinearity equations. Under the virtual pinhole model, projecting the 3D point $\tilde{\mathbf{X}}_{\mathrm{world}}$ onto the virtual image plane should agree with the observation $\mathbf{m}_c = (m_{c,x}, m_{c,y})^T$, meaning there exists a depth factor $\lambda_c > 0$ such that:
+
+$$\lambda_c \begin{pmatrix} m_{c,x} \\ m_{c,y} \\ 1 \end{pmatrix} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}} = \begin{pmatrix} \mathbf{P}_c^{(1)} \tilde{\mathbf{X}}_{\mathrm{world}} \\ \mathbf{P}_c^{(2)} \tilde{\mathbf{X}}_{\mathrm{world}} \\ \mathbf{P}_c^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} \end{pmatrix}, \qquad c \in \{L, R\} \tag{18}$$
+
+where $\mathbf{P}_c^{(k)} \in \mathbb{R}^{1 \times 4}$ denotes the $k$-th row of matrix $\mathbf{P}_c$ ($k = 1, 2, 3$), and $\lambda_c = \mathbf{P}_c^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}}$ is the point's $z$-depth in virtual camera $c$. Substituting $\lambda_c$ into the first two rows eliminates the unknown depth, giving 2 homogeneous linear equations in $\tilde{\mathbf{X}}_{\mathrm{world}}$ per camera:
+$$m_{c,x}\mathbf{P}_c^{(3)}\tilde{\mathbf{X}}_{\mathrm{world}} - \mathbf{P}_c^{(1)}\tilde{\mathbf{X}}_{\mathrm{world}} = 0, \qquad m_{c,y}\mathbf{P}_c^{(3)}\tilde{\mathbf{X}}_{\mathrm{world}} - \mathbf{P}_c^{(2)}\tilde{\mathbf{X}}_{\mathrm{world}} = 0 \tag{19}$$
+
+Second, stack and solve via SVD. Stacking the 4 equations from the left and right cameras yields a $4 \times 4$ matrix $\mathbf{A}$:
+
+$$\mathbf{A} = \begin{pmatrix}
+m_{L,x}\mathbf{P}_L^{(3)} - \mathbf{P}_L^{(1)} \\
+m_{L,y}\mathbf{P}_L^{(3)} - \mathbf{P}_L^{(2)} \\
+m_{R,x}\mathbf{P}_R^{(3)} - \mathbf{P}_R^{(1)} \\
+m_{R,y}\mathbf{P}_R^{(3)} - \mathbf{P}_R^{(2)}
+\end{pmatrix} \in \mathbb{R}^{4 \times 4}, \qquad \tilde{\mathbf{X}}_{\mathrm{world}}^\ast = \arg\min_{\|\tilde{\mathbf{X}}\|=1} \|\mathbf{A}\tilde{\mathbf{X}}\|_2 \tag{20}$$
+
+Performing singular value decomposition (SVD) $\mathbf{A} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$ and taking the last column of $\mathbf{V}$ (the singular vector corresponding to the smallest singular value) gives $\tilde{\mathbf{X}}_{\mathrm{world}}^\ast = (\tilde{X}, \tilde{Y}, \tilde{Z}, \tilde{W})^T$. Dehomogenizing yields the final underwater 3D point:
+
+$$\mathbf{X}_{\mathrm{world}} = \begin{pmatrix} \tilde{X}/\tilde{W} \\ \tilde{Y}/\tilde{W} \\ \tilde{Z}/\tilde{W} \end{pmatrix} \tag{21}$$
+
+* **Notation**: $\mathbf{U}, \boldsymbol{\Sigma}, \mathbf{V}$ are the SVD factors of $\mathbf{A}$; $\tilde{W}$ is the fourth component of the homogeneous solution.
+* **Geometric intuition**: In practice, due to 2D annotation noise and calibration error, the left and right underwater 3D rays are generally **skew lines** (they do not intersect exactly). Eq. (20) finds their "intersection" in the minimum algebraic error sense:
+  * Left underwater ray (world frame): origin $\mathbf{C}_{v,L}$, direction $\mathbf{r}_{w,L}$;
+  * Right underwater ray (world frame): origin $\mathbf{R}\mathbf{C}_{v,R} + \mathbf{t}$, direction $\mathbf{R}\mathbf{r}_{w,R}$.
+
+##### 2.1.6. Validity checks and nonlinear refinement
+
+1. Positive depth check (Cheirality Check):
+   $$\mathbf{P}_L^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} > 0 \quad \text{and} \quad \mathbf{P}_R^{(3)} \tilde{\mathbf{X}}_{\mathrm{world}} > 0 \tag{22}$$
+   This discards invalid solutions lying behind either virtual camera (since bidirectional ray extensions can intersect behind the camera).
+
+2. Triangulation angle check:
+   Let the optical centers of the two virtual cameras in the world frame be $\mathbf{O}_{v,L} = \mathbf{C}_{v,L}$ and $\mathbf{O}_{v,R} = \mathbf{R}\mathbf{C}_{v,R} + \mathbf{t}$, and compute the intersection angle $\gamma$ between the two viewing rays at $\mathbf{X}_{\mathrm{world}}$:
+
+   $$\cos\gamma = \frac{(\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,L})^T (\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,R})}{\|\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,L}\|\,\|\mathbf{X}_{\mathrm{world}} - \mathbf{O}_{v,R}\|}, \qquad \gamma \ge \gamma_{\min} \tag{23}$$
+
+   Here, $\gamma$ is the triangulation angle between the two underwater rays and $\gamma_{\min}$ is the minimum allowed angle threshold (`min_tri_angle`). When this angle is too small (distant targets or nearly parallel rays), tiny pixel errors amplify into huge depth errors; this step filters out ill-conditioned triangulations.
+
+3. Refractive reprojection residual (optional BA refinement):
+   DLT minimizes algebraic error. To further refine $\mathbf{X}_{\mathrm{world}}$ toward optimal pixel reprojection error, evaluate the residuals directly in each pixel's virtual pinhole camera:
+
+   $$\mathbf{X}_{v,c} = \begin{pmatrix} X_{v,c} \\ Y_{v,c} \\ Z_{v,c} \end{pmatrix} = \mathbf{P}_c \tilde{\mathbf{X}}_{\mathrm{world}}, \qquad \mathbf{e}_c = \begin{pmatrix} \bar{f}_c \dfrac{X_{v,c}}{Z_{v,c}} + c_{v,c,x} - u_c \\[8pt] \bar{f}_c \dfrac{Y_{v,c}}{Z_{v,c}} + c_{v,c,y} - v_c \end{pmatrix} = \bar{f}_c \begin{pmatrix} \dfrac{X_{v,c}}{Z_{v,c}} - m_{c,x} \\[8pt] \dfrac{Y_{v,c}}{Z_{v,c}} - m_{c,y} \end{pmatrix} \tag{24}$$
+
+   * **Notation**: $\mathbf{X}_{v,c}$ is the 3D coordinate of the current point in virtual camera $c$'s frame; $\mathbf{e}_c \in \mathbb{R}^2$ is the pixel-scale reprojection residual vector; the second equality uses the definition of $c_{v,c}$ from Eq. (16).
+   * **Role**: When calibration parameters are held fixed and only the 3D point is optimized, minimizing $\|\mathbf{e}_L\|^2 + \|\mathbf{e}_R\|^2$ is equivalent to **nonlinear least-squares refinement on the virtual pinhole plane**, avoiding the heavy computational cost of forward `IterativeProjection` (each step requires only a single analytical ray trace, with no Newton iteration for 3D $\to$ 2D refractive projection).
+
+After obtaining all ground-truth annotations, I began searching the literature and reflecting on whether others had used a similar annotation strategy combining stereo matching, depth-estimation model priors, and manual fine-tuning. COCO Keypoints classifies every keypoint as 0 (not in frame), 1 (in frame but occluded, yet whose exact position can be inferred manually), or 2 (visible). However, it is fundamentally a single-view dataset—how can we structure a dataset that better highlights binocular vision and makes it easier for other researchers to build upon? To that end, I divided the dataset into ... (stay tuned for the published paper. As this part of the data is sensitive, it will not be disclosed prior to publication; thank you for your understanding).
+
 ## FisHR-GCN baseline
 
-To study pose estimation under these conditions, we developed **FisHR-GCN**, a baseline that brings together stereo-derived depth priors, synthetic-data priors, and fish-specific structural priors. The framework connects RGB-D keypoint detection with graph-based 3D pose lifting and correction. Its design avoids relying on a rigid land-animal skeleton prior; at inference, the model can use a monocular RGB observation and learned structural cues rather than requiring a synchronized stereo pair or a highly accurate depth map.
+To study pose estimation under these conditions, I proposed **FisHR-GCN**, a baseline that brings together stereo-derived depth priors, depth-estimation model priors, and fish-specific structural priors. The framework connects RGB-D keypoint detection with graph-based 3D pose lifting and correction. Its design avoids relying on a rigid land-animal skeleton prior; at inference, the model can use a monocular RGB observation and learned structural cues rather than requiring a synchronized stereo pair or a highly accurate depth map. Of course, it also supports stereo input with two-view triangulation.
+<figure>
+  <img src="/media/research/underwater/fishr-gcn.svg" alt="FisHR-GCN framework">
+  <!-- <figcaption>FisHR-GCN combines stereo/depth cues and fish-structure priors to support robust 3D pose estimation.</figcaption> -->
+</figure>
 
 ## Evaluation and data quality
 
@@ -260,28 +422,31 @@ The project treated dataset reliability as part of the research method. I design
 
 ## Why it matters
 
-Three-dimensional fish pose can provide richer non-contact measurements than sparse body-length landmarks, support analysis of swimming kinematics, and provide a foundation for studying abnormal posture and behavior. The benchmark is intended to make research reproducible across controlled tanks, natural waters, and offshore aquaculture settings, while informing future visual monitoring and bio-inspired robotics work.
+Three-dimensional fish pose can provide richer non-contact measurements than sparse body-length landmarks, support analysis of swimming kinematics, and provide a foundation for studying abnormal posture and behavior. The benchmark is intended to make research reproducible across controlled tanks, natural waters, and offshore aquaculture settings, while informing future abnormal-behavior monitoring and bio-inspired robotics work.
 
-## Selected visual results
+<!-- ## Selected visual results -->
 
-<figure>
+<!-- <figure>
   <img src="/media/research/underwater/image11.png" alt="Stereo reconstruction accuracy analysis">
-  <!-- <figcaption>Stereo calibration and reconstruction accuracy analysis.</figcaption> -->
-</figure>
+</figure> -->
 
-<figure>
+<!-- <figure>
   <img src="/media/research/underwater/image12.png" alt="Measured 3D reconstruction examples">
-  <!-- <figcaption>Example 3D measurements from the stereo reconstruction study.</figcaption> -->
-</figure>
+</figure> -->
 
 ## Co-authors
-[Prof. Xiao-Han Chen](https://sjxy.gdou.edu.cn/info/1020/12014.htm): Oversaw all research ideas and overall paper direction, and provided equipment, laboratory, and funding support; second author and corresponding author. <br>
+[Prof. Xiao-Han Chen](https://sjxy.gdou.edu.cn/info/1020/12014.htm): Oversaw all research ideas and overall paper direction, and provided equipment, laboratory, and funding support; second author and corresponding author. **Special note:** During our first offshore data collection trip, Prof. Xiao-Han Chen jumped straight into the net pen—disregarding my seasickness vomit floating on the water—just to steady the camera and keep it from tipping over or snagging on the outer netting. Even though it didn't end up working, seeing that level of selfless dedication to research come to life right in front of me made him stand even taller in my eyes than the great scientists I had only ever heard about. <br>
 [Prof. Ying-Cong Chen](https://www.yingcong.me/): Guided the overall paper direction and provided extensive advice on dataset splitting; fourth author. <br>
-Man-Ting Zhan: Assisted with in-air camera calibration, image capture, and dataset construction; evaluated numerous lifting models and established the 3D lifting benchmark; assisted with submissions to ECCV'26 and AAAI'27; developed a working understanding of underwater imaging models and camera calibration principles; second student author. <br>
+**Manting Zhan**: Assisted with in-air camera calibration, image capture, and dataset construction; evaluated numerous lifting models and established the 3D lifting benchmark; assisted with submissions to ECCV'26 and AAAI'27; developed a working understanding of underwater imaging models and camera calibration principles; second student author. <br>
 
 ### Acknowledgments
-Ying-Ran Li: Assisted in shaping the research idea and gained an initial understanding of the paper's core concept. <br>
-Ming-Han Liu: Assisted in getting several HPE models running and worked to understand the core project idea. <br>
-Jing-Yi Sun: Assisted with extensive calibration work in the early stage of the project and navigated the hardest initial exploration together with the author. <br>
+**Yingran Li**: Assisted in shaping the research idea and gained an initial understanding of the paper's core concept. <br>
+**Minghan Liu**: Assisted in getting several HPE models running and worked to understand the core project idea. <br>
+**Jingyi Sun**: Assisted with extensive calibration work in the early stage of the project and navigated the hardest initial exploration together with the author. <br>
 **CS Software Team**: Most Class of 2024 members participated in the pilot dataset annotation to measure inter-annotator variance on the same keypoints. <br>
-**Sea Whale Intelligent Vision Group**: Same as the CS Software Team.
+**Sea Whale Intelligent Vision Group**: Same as the CS Software Team. <br>
+Shaojin Feng<br>
+Tong Li<br>
+Aiping Ye<br>
+Wentao Pan<br>
+Zhuolan Wu
