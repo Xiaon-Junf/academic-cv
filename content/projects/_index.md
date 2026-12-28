@@ -9,7 +9,7 @@ sections:
   - block: collection
     content:
       title: Selected research
-      text: These pages focus on the research experiences that define my current direction. Other engineering and course projects are intentionally kept out of this view.
+      text: These pages focus on the research experiences that define my current direction. Other engineering, innovation and entrepreneurship, and course projects are intentionally kept out of this view.
       filters:
         folders:
           - projects

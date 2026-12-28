@@ -1,4 +1,5 @@
 const viewerContainers = document.querySelectorAll('[data-pointcloud-viewer]');
+const isZh = (document.documentElement.lang || '').toLowerCase().startsWith('zh');
 
 if (viewerContainers.length > 0) {
   let sceneModulePromise;
@@ -14,7 +15,9 @@ if (viewerContainers.length > 0) {
       console.error('Unable to initialize interactive point cloud viewer:', error);
       if (statusElement) {
         statusElement.hidden = false;
-        statusElement.textContent = 'The interactive 3D viewer could not be loaded in this browser.';
+        statusElement.textContent = isZh
+          ? '当前浏览器无法加载交互式三维点云视图。'
+          : 'The interactive 3D viewer could not be loaded in this browser.';
       }
     }
   };

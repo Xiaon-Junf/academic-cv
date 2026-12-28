@@ -1,0 +1,30 @@
+schema: hugoblox/author/v1
+slug: me
+is_owner: true
+name:
+  display: 谢峻锋
+  given: 峻锋
+  family: 谢
+  alternate: Jun-Feng Xie
+  pronunciation: 'Jun-Feng Xie'
+  pronouns: ''
+postnominals:
+  - 工学学士
+role: 创数软件创新团队与鲸海智能视觉实验室队长
+bio: |
+  我主修计算机科学与技术专业，在 [陈小瀚](https://sjxy.gdou.edu.cn/info/1020/12014.htm) 老师的指导下，并参与创数软件创新团队与鲸海智能视觉实验室的科研项目，由此对人工智能与计算机视觉产生了浓厚的兴趣。在团队开展鱼群行为建模研究时，我们发现若仅从上方俯拍，相机只能捕捉并呈现鱼类在二维平面上的运动，而速度本质上是一个三维向量；此外，强海流导致的近海网箱形变以及复杂的水下环境，也限制了常规二维与多相机视角方案的效果。因此，我决定从水下三维重建与感知入手，在复杂海洋环境中构建更强的计算与三维生物理解能力。这段研究经历也促使我进一步思考：在单一标注域上学到的表征，如何在视角、光照和尺度发生偏移时依然保持可靠？这正是我目前关于单源域泛化（single-source domain generalization）研究的核心问题。从长远来看，我希望在这一基础之上进一步拓展至世界模型（world model），让计算机视觉能够支撑对真实物理世界的理解，并进而实现更多有趣的方向：真实世界的三维感知、三维预测与三维生成。
+
+affiliations:
+  - name: 广东海洋大学
+    url: https://gdou.edu.cn/
+
+interests:
+  - 计算机视觉
+  - 人工智能
+  - 机器学习
+
+education:
+  - degree: 计算机科学与技术（工学学士）
+    institution: 广东海洋大学
+    start: 2023-09-01
+    end: 2027-06-30

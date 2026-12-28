@@ -6,13 +6,13 @@ name:
   given: Jun-Feng
   family: Xie
   alternate: '谢峻锋'  # Example: 王伟
-  pronunciation: 'xiè jùn fēng'  # Example: Wáng Wěi
+  pronunciation: 'jùn fēng xiè'  # Example: Wáng Wěi
   pronouns: he/him
 postnominals: # 学位后缀
   - Bachelor of Engineering
 status:
   icon: "☕️"
-role: The leader of the CS Software Innovation Team and the Sea Whale Intelligent Vision Lab.
+role: The team leader of the CS Software Innovation Team and the Sea Whale Intelligence Vision Lab.
 bio: |
   Supervised by [Xiao-Han Chen](https://sjxy.gdou.edu.cn/info/1020/12014.htm), specializing in Computer Science and Technology and participating in research projects of CS Software Innovation Team and the Sea Whale Intelligent Vision Lab, I have developed a keen interest in artificial intelligence and computer vision. When our research group worked on fish group behavior modeling, we noticed that when shooting from above, the cameras could only capture and display the movement of the fish on a two-dimensional plane. However, velocity is essentially a three-dimensional vector. Moreover, the deformation of the offshore cages caused by strong ocean currents and complex underwater conditions also limited the conventional two-dimensional and multi-camera perspectives. Therefore, I decided to start with underwater 3D reconstruction and perception to build stronger computational and 3D bio-understanding capabilities in complex marine environments. This research also led me ask how a representation learned from a single labeled domain can remain reliable when perspective, lighting, and scale shift. This is the question behind my current works on single-source domain generalization. In the longer term, I hope to extend this foundation to world model, where computer vision can support the understanding of the real world then do lots of interesting things: 3D perception, 3D prediction, 3D generation of the REAL WORLD.
   

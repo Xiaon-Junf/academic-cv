@@ -234,7 +234,7 @@ $$\delta u(\theta_a)\;\sim\;\frac{f\,\Delta}{2A}\left(1-\frac{1}{n_w^2}\right)\t
 
 **Stereo-Fisher** 包含超过 80,000 对同步双目图像以及约 60,000 个标注关键点，采集于三类环境：养殖水桶、湖泊/河流以及近海网箱。我们结合鱼类解剖学与基于地标点的几何形态测量学定义了一套 15 关键点鱼类拓扑结构，并评估了 13 种姿态估计方法以建立基准参考。
 
-我参与并主导了整个研究生命周期：问题定义与文献调研、双目硬件选型与采购、标定与重建实验、实地数据采集、数据整理与图像处理、标注工具开发与标注规范设计、基准构建、模型开发与评估，以及论文撰写与审稿意见回复（rebuttal）。
+我参与并主导了整个研究生命周期：问题定义与文献调研、双目硬件选型与采购、标定与重建实验、实地数据采集、数据整理与图像处理、标注工具开发与标注规范设计、基准构建、模型开发与评估，以及论文撰写与rebuttal。
 
 #### 2.1. 水下立体匹配-重建/深度估计
 
@@ -243,7 +243,18 @@ $$\delta u(\theta_a)\;\sim\;\frac{f\,\Delta}{2A}\left(1-\frac{1}{n_w^2}\right)\t
   <!-- <figcaption>Representative challenges include turbidity, weak texture, illumination artifacts, occlusion, and difficult poses.</figcaption> -->
 </figure>
 
-上图表现了几种常见的对水下生物3D重建的视觉挑战。半透明、遮挡、高速拍摄采集到的不均匀照明、死鱼、强光等等。尽管对于生物的关键点重建工作来说，匹配左右图像的同一关键点再进行三角测量是更好的选择，但这需要双倍的标注工作量，这种标注方式尤其昂贵。因此我选择先使用表现较好的模型跑出所有的左图深度，为所有的左去畸变图2D关键点赋值初始深度，接着基于 **极线匹配** 的假设，使用 **逆三角测量** 跑出所有的右去畸变图对应2D坐标，然后人工 **先水平平移** 右图关键点位置， **再上下微调** 以消除 **极线匹配失效** 的情况，使得左右两图的关键点匹配。此时得到线性假设下的深度值，因此需要将所有左右图像和2D 标注 **逆去畸变**，也就是将关键点在去畸变图上的位置还原到原始位置，得到左右图像的2D GT，再根据第1章的参数，进行水下光线逆折射三角测量，核心如下：
+
+<figure>
+  <img src="/media/research/underwater/image6.png" alt="水下深度估计对比">
+  <!-- <figcaption>Qualitative depth comparison illustrating the domain gap between underwater imagery and land-trained stereo methods.</figcaption> -->
+</figure>
+
+上图表现了几种常见的对水下生物3D重建的视觉挑战。半透明、遮挡、高速拍摄采集到的不均匀照明、死鱼、强光等等。尽管对于生物的关键点重建工作来说，匹配左右图像的同一关键点再进行三角测量是更好的选择，但这需要双倍的标注工作量，这种标注方式尤其昂贵。因此我选择先使用表现较好的模型跑出所有的左图深度，为所有的左去畸变图2D关键点赋值初始深度，接着基于 **极线匹配** 的假设，使用 **逆三角测量** 跑出所有的右去畸变图对应2D坐标，然后人工 **先水平平移** 右图关键点位置， **再上下微调** 以消除 **极线匹配失效** 的情况，使得左右两图的关键点匹配。此时得到线性假设下的深度值，因此需要将所有左右图像和2D 标注 **逆去畸变**，也就是将关键点在去畸变图上的位置还原到原始位置，得到左右图像的2D GT，再根据第1章的参数，进行水下光线逆折射三角测量，核心见下推导，下图为标注工具的GUI gif动态图。
+
+<figure>
+  <img src="/media/research/underwater/annotation-tool.gif" alt="数据集制备过程中使用的标注界面">
+  <!-- <figcaption>Annotation-tool demonstration: reviewing underwater frames and recording fish keypoints.</figcaption> -->
+</figure>
 
 ##### 2.1.1. 像面 $\to$ 相机镜头 $\to$ 空气
 
@@ -397,20 +408,11 @@ $$\mathbf{X}_{\mathrm{world}} = \begin{pmatrix} \tilde{X}/\tilde{W} \\ \tilde{Y}
   * **符号**：$\mathbf{X}_{v,c}$ 是当前三维点在虚拟相机 $c$ 坐标系下的三维坐标；$\mathbf{e}_c \in \mathbb{R}^2$ 是像素尺度的重投影残差向量；第二等号利用了式 (16) 对 $c_{v,c}$ 的定义。
   * **作用**：在保持标定参数固定、仅优化三维点时，最小化 $\|\mathbf{e}_L\|^2 + \|\mathbf{e}_R\|^2$ 等价于**在虚拟针孔平面上做非线性最小二乘精化**，避免正向迭代投影 `IterativeProjection` 的巨大计算开销（每一步只需要一次解析光线追踪，不需要牛顿迭代求 3D $\to$ 2D 折射投影）。
 
-
-<figure>
-  <img src="/media/research/underwater/annotation-tool.gif" alt="数据集制备过程中使用的标注界面">
-  <!-- <figcaption>Annotation-tool demonstration: reviewing underwater frames and recording fish keypoints.</figcaption> -->
-</figure>
-
-<figure>
-  <img src="/media/research/underwater/image6.png" alt="水下深度估计对比">
-  <!-- <figcaption>Qualitative depth comparison illustrating the domain gap between underwater imagery and land-trained stereo methods.</figcaption> -->
-</figure>
+在得到所有的GT后，我开始思考并搜集文献：是否有人与我的标注方法一样，深度的来源是立体匹配、深度估计模型的空间先验以及人工微调构成的？COCO Keypoints将所有的关键点分类为0（不在画面中），1（在画面中但不可见遮挡，且能人工判断出其精确位置）和2（可见）。它的本质是一个单视角的数据集，怎样构建一个能够更加显现出双目工作，且有利于其他研究者在这个数据集上做研究呢？为此，我将数据集分为了……（欲知后事如何，且待论文出版。由于对于此部分数据较为敏感，在论文公开发表之前暂不公开，感谢读者理解）。
 
 ## FisHR-GCN 基线方法
 
-为了在上述复杂条件下开展姿态估计研究，我们提出了 **FisHR-GCN** 基线方法，将双目深度先验、合成数据先验以及鱼类特定结构先验有机结合。该框架将 RGB-D 关键点检测与基于图神经网络的三维姿态提升与校正相连。其设计避免了对刚性陆生动物骨骼先验的依赖；在推理阶段，模型仅凭单目 RGB 观测和学到的结构先验即可完成预测，而无需同步双目图像对或高精度深度图。
+为了在上述复杂条件下开展姿态估计研究，我提出了 **FisHR-GCN** 基线方法，将双目深度先验、深度估计模型先验以及鱼类特定结构先验有机结合。该框架将 RGB-D 关键点检测与基于图神经网络的三维姿态提升与校正相连。其设计避免了对刚性陆生动物骨骼先验的依赖；在推理阶段，模型仅凭单目 RGB 观测和学到的结构先验即可完成预测，而无需同步双目图像对或高精度深度图。当然，它也支持双目输入，并进行双视图三角化。
 <figure>
   <img src="/media/research/underwater/fishr-gcn.svg" alt="FisHR-GCN 框架图">
   <!-- <figcaption>FisHR-GCN combines stereo/depth cues and fish-structure priors to support robust 3D pose estimation.</figcaption> -->
@@ -422,28 +424,31 @@ $$\mathbf{X}_{\mathrm{world}} = \begin{pmatrix} \tilde{X}/\tilde{W} \\ \tilde{Y}
 
 ## 研究意义
 
-相较于稀疏的体长地标点，三维鱼类姿态能够提供更丰富的非接触式测量信息，支持游动运动学分析，并为异常姿态与行为研究奠定基础。该基准旨在提升受控水桶、自然水域与近海网箱养殖等场景下的研究可复现性，同时为未来的视觉监测与仿生机器人研究提供支撑。
+相较于稀疏的体长地标点，三维鱼类姿态能够提供更丰富的非接触式测量信息，支持游动运动学分析，并为异常姿态与行为研究奠定基础。该基准旨在提升受控水桶、自然水域与近海网箱养殖等场景下的研究可复现性，同时为未来的行为异常监测与仿生机器人研究提供支撑。
 
-## 部分可视化结果
+<!-- ## 部分可视化结果 -->
 
-<figure>
+<!-- <figure>
   <img src="/media/research/underwater/image11.png" alt="双目重建精度分析">
-  <!-- <figcaption>Stereo calibration and reconstruction accuracy analysis.</figcaption> -->
-</figure>
+</figure> -->
 
-<figure>
+<!-- <figure>
   <img src="/media/research/underwater/image12.png" alt="三维重建实测示例">
-  <!-- <figcaption>Example 3D measurements from the stereo reconstruction study.</figcaption> -->
-</figure>
+</figure> -->
 
 ## 合著人员
-[陈小瀚-教授](https://sjxy.gdou.edu.cn/info/1020/12014.htm)：负责把关所有Idea，总体论文走向，给予装备、实验室、经费的支持；第二作者兼通讯作者。 <br>
-[陈颖聪-教授](https://www.yingcong.me/)：负责把关论文走向，给予了大量数据集划分的指导。第四作者 <br>
-詹漫婷：协助完成陆上相机标定，协助拍摄与数据集构建，负责测试大量Lifting模型并建立3D Lifting基准，协助投稿ECCV'26与AAAI'27，基本理解水下成像模型与相机标定原理，第二学生作者。<br>
+[陈小瀚-教授](https://sjxy.gdou.edu.cn/info/1020/12014.htm)：负责把关所有Idea，总体论文走向，给予装备、实验室、经费的支持；第二作者兼通讯作者。**特殊事迹：第一次出海采集数据时，陈小瀚老师为了更好地控制相机姿态，不让相机侧翻或者被卡在网箱外围的网兜中，不顾我浮在海面的呕吐物奋身跳进了网箱中，抱着相机努力保持平衡。尽管没有起到作用，但为了科研奋不顾身的样子第一次在我的眼前具象化，和我以前听到的那些伟大科学家相比，老师的形象甚至比他们还要高大。** <br>
+[陈颖聪-教授](https://www.yingcong.me/)：负责把关论文走向，给予了大量数据集划分的指导。第四作者。 <br>
+**詹漫婷**：协助完成陆上相机标定，协助拍摄与数据集构建，负责测试大量Lifting模型并建立3D Lifting基准，协助投稿ECCV'26与AAAI'27，基本理解水下成像模型与相机标定原理，第二学生作者。<br>
 
 ### 特别鸣谢
-李颖然：协助完成Idea思路构建，初步理解了我的论文Idea。<br>
-刘铭瀚：协助跑通了部分HPE模型，并尝试理解项目核心Idea。<br>
-孙婧祎：项目初期协助完成了大量标定工作，与作者一同完成了最艰难的初期探索工作。<br>
+**李颖然**：协助完成Idea思路构建，初步理解了我的论文Idea。<br>
+**刘铭瀚**：协助跑通了部分HPE模型，并尝试理解项目核心Idea。<br>
+**孙婧祎**：项目初期协助完成了大量标定工作，与作者一同完成了最艰难的初期探索工作。<br>
 **创数软件团队**：大部分2024级成员参与了数据集试标工作，这一工作用于对比同一关键点在不同人员标注下的差异。<br>
-**鲸海智能视觉小组**：同创数软件团队。
+**鲸海智能视觉小组**：同创数软件团队。<br>
+冯少金<br>
+李通<br>
+叶爱萍<br>
+潘文涛<br>
+伍卓澜

@@ -1,0 +1,11 @@
+- id: home
+  translation: 首页
+
+- id: close
+  translation: 关闭
+
+- id: btn_copied
+  translation: 已复制
+
+- id: theme_selector
+  translation: 显示偏好

@@ -5,6 +5,21 @@
 # Default language
 en:
   locale: en-us
+  weight: 1
+
+zh:
+  locale: zh-Hans
+  weight: 2
+  params:
+    hugoblox:
+      identity:
+        name: "谢峻锋"
+        tagline: "聚焦复杂环境下鲁棒视觉感知的计算机视觉研究者"
+        description: "谢峻锋的个人学术主页，涵盖计算机视觉、水下三维感知、鱼类姿态估计与单域泛化研究。"
+      locale:
+        date_format: "2006年1月2日"
+      copyright:
+        notice: "© {year} {name}。本作品采用 {license} 许可协议"
   # Uncomment for multi-lingual sites, and move English content into `en` sub-folder.
   #contentDir: content/en
 

@@ -153,6 +153,23 @@ export async function mountPointCloudViewer(container) {
 
   if (!stage) throw new Error('Missing point cloud stage element.');
 
+  const isZh = (document.documentElement.lang || '').toLowerCase().startsWith('zh');
+  const labels = isZh
+    ? {
+        loading: '正在加载点云…',
+        loadError: '无法加载点云数据。',
+        webglError: '当前浏览器不支持 WebGL，无法显示三维点云视图。',
+        canvasAria: '带标定左、右相机视锥体的交互式三维点云视图',
+        points: (count) => `${count.toLocaleString('zh-CN')} 个点`,
+      }
+    : {
+        loading: 'Loading point cloud…',
+        loadError: 'Unable to load the point cloud data.',
+        webglError: 'WebGL is unavailable in this browser, so the 3D viewer cannot be displayed.',
+        canvasAria: 'Interactive 3D point cloud with calibrated left and right camera frustums',
+        points: (count) => `${count.toLocaleString('en-US')} points`,
+      };
+
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -163,7 +180,7 @@ export async function mountPointCloudViewer(container) {
   } catch (error) {
     if (statusElement) {
       statusElement.hidden = false;
-      statusElement.textContent = 'WebGL is unavailable in this browser, so the 3D viewer cannot be displayed.';
+      statusElement.textContent = labels.webglError;
     }
     throw error;
   }
@@ -172,7 +189,7 @@ export async function mountPointCloudViewer(container) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x0d0d0d, 1);
   renderer.domElement.setAttribute('role', 'img');
-  renderer.domElement.setAttribute('aria-label', 'Interactive 3D point cloud with calibrated left and right camera frustums');
+  renderer.domElement.setAttribute('aria-label', labels.canvasAria);
   stage.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -240,7 +257,7 @@ export async function mountPointCloudViewer(container) {
     setActiveSourceButton(sourceName);
     if (statusElement) {
       statusElement.hidden = false;
-      statusElement.textContent = 'Loading point cloud…';
+      statusElement.textContent = labels.loading;
     }
 
     try {
@@ -255,7 +272,7 @@ export async function mountPointCloudViewer(container) {
 
       if (pointCountElement) {
         const pointCount = geometry.getAttribute('position').count;
-        pointCountElement.textContent = `${pointCount.toLocaleString('en-US')} points`;
+        pointCountElement.textContent = labels.points(pointCount);
       }
       if (statusElement) statusElement.hidden = true;
     } catch (error) {
@@ -263,7 +280,7 @@ export async function mountPointCloudViewer(container) {
       console.error('Unable to load point cloud:', error);
       if (statusElement) {
         statusElement.hidden = false;
-        statusElement.textContent = 'Unable to load the point cloud data.';
+        statusElement.textContent = labels.loadError;
       }
     }
   };

@@ -78,56 +78,69 @@ The work targets a practical scientific gap. Refraction, turbidity, low illumina
 I began this work as an independent researcher, studying camera geometry, calibration, stereo matching, and depth estimation. I designed and ran controlled accuracy tests in air and in aquaculture tanks, evaluated six monocular and stereo depth-estimation methods, and iteratively improved the image-processing and reconstruction pipeline for fish imagery, including weak-texture and semi-transparent body regions.
 
 ### 1.1. Camera calibration (in air)
-具体而言，首先，我在空气中拍摄大量棋盘格图像，通过 MATLAB 获取初始的相机内参及双目相机外参等，以下是具体的参数，参数命名和符号与OpenCV和COLMAP保持一致：
+Specifically, I first captured a large number of checkerboard images in air and obtained the initial camera intrinsics and stereo extrinsics in MATLAB. The parameters are listed below, following the naming and notation conventions of OpenCV and COLMAP:
 | Name | Parameters |
 | ---  |    ---      |
 | Intrinsic & Distortion | $f_x, f_y, c_x, c_y, k_1, k_2, p_1, p_2$ |
 | Extrinsics | $ \textbf{R, t, 0,} 1$ |
 
-在本工作的后续流程中，并未使用到高阶畸变项 $k_3, k_4, k_5, k_6$。左相机坐标系被定义为与世界坐标系重合，因此右相机的'camera to world'实际上是一个'camera_R to camera_L'的变换。这个姿态由一个 3x4 变换矩阵表示：
+In the subsequent pipeline of this work, higher-order distortion terms $k_3, k_4, k_5, k_6$ are not used. The left camera coordinate frame is defined to coincide with the world coordinate frame, so the right camera's `camera to world` transform is in practice a `camera_R to camera_L` transform. This pose is represented by a 3×4 transformation matrix:
 
 $$ \textbf{T} = \textbf{(R|t)}=\left ( \begin{array} {ccc|c}
                 r_{x1} & r_{y1} & r_{z1} & t_x \\\
                 r_{x2} & r_{y2} & r_{z2} & t_y \\\
                 r_{x3} & r_{y3} & r_{z3} & t_z
   \end{array} \right ) $$
-其中，$\textbf R$ 是一个旋转矩阵，$\textbf t$ 是平移向量。它将齐次坐标中的 3D 点从相机坐标系转换到世界坐标系：
+where $\textbf R$ is a rotation matrix and $\textbf t$ is a translation vector. It transforms a 3D point in homogeneous coordinates from the camera frame to the world frame:
 $$\textbf{X}_{world} = \textbf{TX}_{camera}$$
 The vector $\textbf{t} = (t_x, t_y, t_z)^T$ describes the position of the camera in world coordinates. The column vectors of the rotation matrix represent the axes of the cameras coordinate system in world coordinates.
 
 ### 1.2. Camera calibration (underwater)
-#### 1.2.1. 前提引入
-在开始介绍这一小节的工作之前，必须先强调：在水下进行标定会使得求解器将水下畸变吸收进相机内参及畸变项中，因此后续介绍的ray-tracing triangulation与本章节的所有内容不相关。在水下进行标定是因为若要考虑防水罩以及光线逆折射，则无法做到图像去畸变可视化，因为 `去畸变` 依赖于 `线性成像模型` ——对于绝大多数镜头，所有的入射光线相交于同一个点，也就是标准的带畸变针孔模型；这对于折射模型而言并不成立，因为光线在溶液中发生折射时，光线不再相交于一个点，而是在一条轴线上相交，使其成为轴向模型。而后续的人在回路标定一定程度上依赖于去畸变后的 `极线匹配` 假设。尽管这份线性假设违背水下非线性成像的物理规律，在实践中，这份假设极大地简化了人工标注的流程，大幅减轻了标注者的工作量。据我与标注人员的观察，在淡水养殖桶、淡水湖河中，画面中心的多数关键点的确符合极线匹配假设，而未落于同一极线的点对则会进行人工调整，后续的标注章节会详细介绍。
-> TLDR：水下标定仅用于去畸变可视化及标注，不参与到3D GT数据的生成。
+#### 1.2.1. Motivation and scope
+Before introducing this section, it is important to emphasize that calibrating underwater causes the solver to **absorb** underwater refractive distortion into the camera intrinsics and distortion coefficients; therefore, the ray-tracing triangulation introduced later does not use any results from this section. Underwater calibration is performed because if the waterproof housing and inverse refraction of rays are modeled explicitly, image undistortion for visualization is not possible: undistortion relies on a **linear imaging model**, in which (for most lenses) all incoming rays intersect at a single optical center—the standard pinhole model with distortion. This no longer holds for a refractive model, where rays refracted through water intersect along an axis rather than at a single point, forming an axial camera model. Subsequent human-in-the-loop annotation relies to some extent on the **epipolar matching** assumption after undistortion. Although this linear assumption violates the physics of nonlinear underwater imaging, in practice it greatly simplifies the manual annotation workflow and substantially reduces annotator effort. Based on observations by me and the annotators, in freshwater aquaculture tanks and lakes/rivers, most keypoints near the image center indeed satisfy the epipolar matching assumption, while point pairs that do not lie on the same epipolar line are manually adjusted, as detailed in the annotation section.
+> TLDR: Underwater calibration is used solely for undistorted visualization and annotation, and is not involved in generating 3D ground-truth data.
 
-#### 1.2.2. 标定流程
-我将双目相机放至装满淡水的养殖桶底部，使用室内散射光线，光线可从四周均匀进入水体，避免光源从某个角度直射水面，尽可能去除浅水桶中的 `焦散效应` ，从而避免焦散亮纹破坏桶中物体的几何一致性。接着使用氧化铝棋盘格标定板进行拍摄。值得注意的是，使用镜头畸变进行折射补偿的方法在水下标定时，棋盘格前后移动的距离不能过大，这与空气中标定的直觉相反(参考 [COLMAP](https://github.com/MDSKiel/colmap_underwater) 与 [Calibmar](https://mdskiel.github.io/calibmar_documentation/should_i_calibrate_my_housing.html))，因为折射畸变是距离相关的，物体在镜头前后移动幅度越大，水-防水壳-空气-相机折射所带来的距离偏差越大，因此只需要在工作距离标定即可，见下图右。
+#### 1.2.2. Calibration procedure
+I placed the stereo camera at the bottom of an aquaculture tank filled with freshwater under diffuse indoor lighting, so that light enters the water evenly from all sides without direct illumination at a single angle on the water surface. This minimizes **caustic effects** in shallow tanks and prevents bright caustic patterns from disrupting the geometric consistency of objects inside the tank. I then captured images of an alumina checkerboard target. Notably, when compensating for refraction using lens distortion coefficients during underwater calibration, the checkerboard should not be moved too far forward or backward—contrary to the intuition for in-air calibration (see [COLMAP](https://github.com/MDSKiel/colmap_underwater) and [Calibmar](https://mdskiel.github.io/calibmar_documentation/should_i_calibrate_my_housing.html)). Because refractive distortion is distance-dependent, larger front-to-back motion introduces greater distance-related discrepancy from the water–housing–air–camera refraction path; one only needs **(and must)** calibrate at the working distance, as shown on the right below.
 
 <figure>
   <img src="/media/research/underwater/image11.png" alt="Stereo reconstruction accuracy analysis">
   <!-- <figcaption>Stereo calibration and reconstruction accuracy analysis.</figcaption> -->
 </figure>
 
-另外，外参必须使用水下的参数，不能使用水上的外参参数，因为水下的等效相机已经不是空气中的物理相机。本工作使用的相机是平面端口的防水壳，其光学行为可以用一个简化的几何模型来说明。设相机光心为原点 $O$，光轴为 $z$ 轴，平板玻璃内表面位于 $z=d$（$d$ 为光心到玻璃内表面的距离）。像面上任一像素对应的光线在空气中与光轴的夹角为 $\theta_a$，它打在玻璃内表面上的高度为 $d\tan\theta_a$。由于平板两侧表面平行，由斯涅尔定律有
+Moreover, the extrinsics must come from underwater checkerboard calibration rather than in-air calibration, because the equivalent underwater camera is no longer the physical camera in air. The camera used in this work has a flat-port waterproof housing whose optical behavior can be described by a simplified geometric model. Let the camera optical center be the origin $O$, the optical axis be the $z$-axis, and the inner surface of the flat glass plate lie at $z=d$ (where $d$ is the distance from the optical center to the inner surface of the glass). A ray corresponding to a pixel on the image plane makes an angle $\theta_a$ with the optical axis in air and hits the inner surface of the glass at height $d\tan\theta_a$. Because the two surfaces of the flat plate are parallel, Snell's law gives
 $$n_a\sin\theta_a = n_g\sin\theta_g = n_w\sin\theta_w,$$
-其中 $n_a\approx 1$ 为空气折射率，$n_g$ 为玻璃（蓝宝石）折射率，$n_w\approx 1.333$ 为淡水折射率。可以看到，最终进入水中的光线方向只由 $n_a$ 和 $n_w$ 决定，与玻璃折射率无关；玻璃层的厚度和折射率只带来一个毫米量级的横向平移，可以等效并入 $d$。因此下文直接使用空气—水的等效折射。
+where $n_a\approx 1$ is the refractive index of air, $n_g$ is the refractive index of the glass (sapphire), and $n_w\approx 1.333$ is the refractive index of freshwater. The final ray direction in water depends only on $n_a$ and $n_w$, independent of the glass refractive index; the thickness and refractive index of the glass only introduce a millimeter-scale lateral shift that can be absorbed into $d$. We therefore directly use the equivalent air–water refraction below.
 
-对水中一点 $(x,z)$（$z$ 从相机光心沿光轴量起，$z>d$），几何关系为
+For a point $(x,z)$ in water ($z$ measured from the camera optical center along the optical axis, $z>d$), the geometry gives
 $$x = d\tan\theta_a + (z-d)\tan\theta_w . \tag{1}$$
-在近轴近似 $\tan\theta\approx\theta$ 下，$\theta_w\approx\theta_a/n_w$，代入得
+Under the paraxial approximation $\tan\theta\approx\theta$, we have $\theta_w\approx\theta_a/n_w$, so
 $$x = \theta_a\left[d+\frac{z-d}{n_w}\right] = \frac{\theta_a}{n_w}\left[z+d(n_w-1)\right].$$
-为简化记号先忽略镜头自身的畸变项（它由单独的一组畸变参数吸收），像面坐标 $u = f\theta_a$ 满足
+Omitting the lens's own distortion terms for brevity (**absorbed** by a separate distortion parameter set), the image coordinate $u = f\theta_a$ satisfies
 $$u = f\theta_a = \frac{n_w f\cdot x}{z+d(n_w-1)} = \frac{f_w\,x}{z-z_v}, \tag{2}$$
-其中 $f$ 为空气中的焦距（像素），$f_w = n_w f$，$z_v = -d(n_w-1)$。式 (2) 表明，近轴意义下，平板端口的水下相机等价于一台**有效焦距放大约 $n_w$ 倍、投影中心沿光轴向相机后方（远离端口方向）平移 $d(n_w-1)$** 的针孔相机。以 $d=50\,\mathrm{mm}$、$n_w=1.333$ 为例，等效光心相对物理光心后移约 $16.7\,\mathrm{mm}$，等效焦距变为原来的 $1.333$ 倍——这就定量说明了为什么“水下的等效相机已经不是空气中的物理相机”，因此必须使用水下标定的外参。
+where $f$ is the focal length in air (in pixels), $f_w = n_w f$, and $z_v = -d(n_w-1)$. Eq. (2) shows that, in the paraxial sense, a flat-port underwater camera is equivalent to a pinhole camera whose **effective focal length is scaled by roughly $n_w$ and whose projection center is shifted backward along the optical axis (away from the port) by $d(n_w-1)$**. Taking $d=50\,\mathrm{mm}$ and $n_w=1.333$ as an example, the equivalent optical center shifts backward by about $16.7\,\mathrm{mm}$ relative to the physical optical center and the effective focal length becomes $1.333$ times the original—quantitatively explaining why the equivalent underwater camera is no longer the physical camera in air, and why underwater-calibrated extrinsics must be used.
 
 <figure>
   <img src="/media/research/underwater/image12.png" alt="Measured 3D reconstruction examples">
   <!-- <figcaption>Example 3D measurements from the stereo reconstruction study.</figcaption> -->
 </figure>
 
+#### 1.2.3. Image processing and undistortion (epipolar matching)
+Based on prior studies and experimental observations, directly applying raw stereo images to underwater 3D reconstruction yields poor results, even in well-lit indoor aquaculture tanks. Specifically, fish scales cause substantial light reflection and offer sparse surface texture, while transparent and semi-transparent fins further complicate stereo matching. Therefore, image preprocessing and undistortion are essential: preprocessing enhances local image features, while undistortion introduces the epipolar matching assumption, strengthening matchable features to assist downstream 3D reconstruction. Experimental observations show that applying CLAHE on grayscale images enables most reconstruction algorithms to recover denser and more accurate point clouds (detailed analysis to be published in the paper). The figures below show 2D and 3D visual reference examples.
+
+<figure>
+  <img src="/media/research/underwater/image4.png" alt="Stereo pair and reconstruction example from the underwater vision study">
+  <!-- <figcaption>Stereo observations used to investigate underwater matching and reconstruction.</figcaption> -->
+</figure>
+
+<figure>
+  <img src="/media/research/underwater/image7.png" alt="Example 3D reconstruction of fish in an underwater scene">
+  <!-- <figcaption>A reconstructed underwater scene used to inspect geometric structure and depth quality.</figcaption> -->
+</figure>
+
 ### 1.3. Housing calibration
 
-为了在水下更精确地确定鱼类的身体位置，本作还需对防水壳进行标定。由于使用的是平面端口防水壳，以下是需要使用到的 Housing 参数（符号与 1.2.2 保持一致），分为 `Freeze parameters` 和 `Optimized parameters`：
+To localize fish bodies more accurately underwater, this work also calibrates the waterproof housing. Because a flat-port housing is used, the required housing parameters (using notation consistent with Section 1.2.2) are split into `Freeze parameters` and `Optimized parameters`:
 
 | Freeze Parameters | Description |
 |  --- |    ---      |
@@ -146,9 +159,7 @@ $$u = f\theta_a = \frac{n_w f\cdot x}{z+d(n_w-1)} = \frac{f_w\,x}{z-z_v}, \tag{2
   <!-- <figcaption>FisHR-GCN combines stereo/depth cues and fish-structure priors to support robust 3D pose estimation.</figcaption> -->
 </figure>
 
-上图左即为平面端口防水壳，上图右为穹顶端口防水壳。若要参考穹顶端口标定方法和工具，见[Calibmar](https://mdskiel.github.io/calibmar_documentation/housing_calibration.html)。
-
-在选择水下图像为防水壳标定时，在确保角点清晰的情况下尽可能地前后左右移动，与章节 1.2.2 的固定距离标定不同。
+The left side of the figure above shows a flat-port housing and the right side shows a dome-port housing. For dome-port housing calibration methods and tools, see [Calibmar](https://mdskiel.github.io/calibmar_documentation/housing_calibration.html). When calibrating the waterproof housing underwater, move the checkerboard forward/backward and side-to-side as widely as possible while keeping corners sharp, **which differs from the fixed-distance calibration in Section 1.2.2.**
 
 <!-- <details>
   <summary>点击展开查看详情</summary>
@@ -203,23 +214,16 @@ $$\delta u(\theta_a)\;\sim\;\frac{f\,\Delta}{2A}\left(1-\frac{1}{n_w^2}\right)\t
 
 </details> -->
 
+These experiments established a practical stereo-vision foundation for subsequent 3D fish pose research.<!-- They also showed that methods with strong results on land can produce severely distorted depth in real underwater scenes. -->
+
 ---
 
-These experiments established a practical stereo-vision foundation for subsequent 3D fish pose research. They also showed that methods with strong results on land can produce severely distorted depth in real underwater scenes.
 
-<figure>
-  <img src="/media/research/underwater/image4.png" alt="Stereo pair and reconstruction example from the underwater vision study">
-  <!-- <figcaption>Stereo observations used to investigate underwater matching and reconstruction.</figcaption> -->
-</figure>
+
 
 <figure>
   <img src="/media/research/underwater/image6.png" alt="Underwater depth-estimation comparison">
   <!-- <figcaption>Qualitative depth comparison illustrating the domain gap between underwater imagery and land-trained stereo methods.</figcaption> -->
-</figure>
-
-<figure>
-  <img src="/media/research/underwater/image7.png" alt="Example 3D reconstruction of fish in an underwater scene">
-  <!-- <figcaption>A reconstructed underwater scene used to inspect geometric structure and depth quality.</figcaption> -->
 </figure>
 
 
@@ -269,3 +273,15 @@ Three-dimensional fish pose can provide richer non-contact measurements than spa
   <img src="/media/research/underwater/image12.png" alt="Measured 3D reconstruction examples">
   <!-- <figcaption>Example 3D measurements from the stereo reconstruction study.</figcaption> -->
 </figure>
+
+## Co-authors
+[Prof. Xiao-Han Chen](https://sjxy.gdou.edu.cn/info/1020/12014.htm): Oversaw all research ideas and overall paper direction, and provided equipment, laboratory, and funding support; second author and corresponding author. <br>
+[Prof. Ying-Cong Chen](https://www.yingcong.me/): Guided the overall paper direction and provided extensive advice on dataset splitting; fourth author. <br>
+Man-Ting Zhan: Assisted with in-air camera calibration, image capture, and dataset construction; evaluated numerous lifting models and established the 3D lifting benchmark; assisted with submissions to ECCV'26 and AAAI'27; developed a working understanding of underwater imaging models and camera calibration principles; second student author. <br>
+
+### Acknowledgments
+Ying-Ran Li: Assisted in shaping the research idea and gained an initial understanding of the paper's core concept. <br>
+Ming-Han Liu: Assisted in getting several HPE models running and worked to understand the core project idea. <br>
+Jing-Yi Sun: Assisted with extensive calibration work in the early stage of the project and navigated the hardest initial exploration together with the author. <br>
+**CS Software Team**: Most Class of 2024 members participated in the pilot dataset annotation to measure inter-annotator variance on the same keypoints. <br>
+**Sea Whale Intelligent Vision Group**: Same as the CS Software Team.
